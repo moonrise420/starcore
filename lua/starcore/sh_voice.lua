@@ -56,7 +56,7 @@ net.Receive("starcore_voice", function()
 	subtitleLevel = level
 end)
 
-surface.CreateFont("StarCoreVoice", { font = "Roboto", size = 26, weight = 700 })
+surface.CreateFont("StarCoreVoice", { font = "Roboto", size = 26, weight = 700, extended = true })
 hook.Add("HUDPaint", "StarCore.Voice", function()
 	if not subtitle or CurTime() > subtitleUntil then return end
 	local a = math.Clamp((subtitleUntil - CurTime()) * 255, 0, 255)

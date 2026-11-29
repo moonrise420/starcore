@@ -7,7 +7,7 @@ StarCore turns whatever you built into a real spaceship. Weld one core to your b
 ## Install
 **Steam Workshop (easiest):** subscribe [there](https://steamcommunity.com/sharedfiles/filedetails/?id=3840678974).
 
-**By hand:** download `starcore-1.0.5.zip` from [Releases](../../releases/latest) and unpack it into
+**By hand:** download `starcore-1.0.6.zip` from [Releases](../../releases/latest) and unpack it into
 `garrysmod/addons/` (you get the folder `garrysmod/addons/starcore`).
 
 ## Bugs, problems and wishes
@@ -71,7 +71,7 @@ All Ascension Gates addons in one click: [Ascension Gates - Complete](https://st
 4. Press R for the ship window: helm, jump, radar, power, ship and settings - plus Stargate with a gate addon.
 
 ## Server settings
-Admins find StarCore's server settings in the spawn menu under *Utilities > Admin > StarCore*: speed and prop limits, jumps on/off, jump range and charge time, hull damage, weapons, shooting at your own other ships, how often "under attack" shows, tractor beams, cloak, fleets, self-destruct. Only admins can change them. The most cores per player is the console setting **sbox_maxstarcores**.
+Admins find StarCore's server settings in the spawn menu under *Utilities > Admin > StarCore*: speed and prop limits, jumps on/off, jump range and charge time, hull damage, weapons, shooting at your own other ships, how often "under attack" shows, tractor beams, cloak, fleets, self-destruct, Stargate tracking (gate list, radar, jump to a gate). Only admins can change them. The most cores per player is the console setting **sbox_maxstarcores**.
 
 ## Privacy
 StarCore collects nothing and never goes online on its own. The Workshop, GitHub and tip buttons in its menu only open a page when you click them.

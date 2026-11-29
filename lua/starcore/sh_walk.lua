@@ -11,6 +11,20 @@ local function inside(core, pos)
 	return l.x >= mins.x - 16 and l.x <= maxs.x + 16 and l.y >= mins.y - 16 and l.y <= maxs.y + 16 and l.z >= mins.z - 16 and l.z <= maxs.z + 96
 end
 
+-- (test deckflight on the server: the view jumped 65-115 units at the top of a lift in a turning SpaceGrid ship - the core's
+-- box is the box of the parts welded to it, and on a SpaceGrid ship that left out the hull's far end: the lift stood
+-- 35-65 units outside it, so the walk code let go of him there. The hull's own box holds every part.)
+-- (SpaceGrid's hunt_takeoffpilot on a server: the hall a player stood in was taken off in flight - SpaceGrid gave him the ship's
+-- speed, but the core's box is the ship as it was until it looks again: carried on for a quarter second, the ship's speed
+-- taken off him, then let go standing still in the air. For a second after SpaceGrid lets go of him (NW2 "StarCoreLetGo" =
+-- that core, until "StarCoreLetGoT") only the hull's own box, made anew at once, counts.)
+local function inShip(core, pos, ply)
+	local off = ply and ply:GetNW2Entity("StarCoreLetGo") == core and ply:GetNW2Float("StarCoreLetGoT") > CurTime()
+	if not off and inside(core, pos) then return true end
+	local body = core:GetClass() == "starcore" and core:GetNWEntity("starcore_walk_on")
+	return IsValid(body) and body:GetClass() == "spacegrid_hull" and inside(body, pos) or false
+end
+
 -- has it moved since it was looked at last (a few times a second)? Faster than about 30 units a second
 local function moving(e)
 	local now = CurTime()
@@ -37,7 +51,7 @@ local function shipOf(ply)
 	ply.StarCoreWalkCheck = CurTime() + 0.25
 	local found
 	for _, c in ipairs(ents.FindByClass("starcore")) do
-		if c:GetNWBool("starcore_hover") and inside(c, ply:GetPos()) then found = c break end
+		if c:GetNWBool("starcore_hover") and inShip(c, ply:GetPos(), ply) then found = c break end
 	end
 	if found then
 		local named = found:GetNWEntity("starcore_walk_on")
@@ -45,9 +59,13 @@ local function shipOf(ply)
 		moving(found)
 	else
 		local was, body = ply.StarCoreWalkCore, ply.StarCoreWalkBody
+		-- (a SpaceGrid piece without a core, cut off in flight, carries who stands in it: SpaceGrid names it, NW2 "StarCoreLetGoTo" -
+		-- hunt_takeoffmid on a server: nothing carried him, the piece flew off under him)
+		local to = ply:GetNW2Entity("StarCoreLetGoTo")
+		if IsValid(to) and ply:GetNW2Float("StarCoreLetGoT") > CurTime() then was, body = nil, to end
 		if IsValid(was) and was:GetClass() == "starcore" then
-			if inside(was, ply:GetPos()) and moving(was) then found = was end
-		elseif IsValid(body) and body:GetClass() == "spacegrid_hull" and inside(body, ply:GetPos()) and moving(body) then found = body end
+			if inShip(was, ply:GetPos(), ply) and moving(was) then found = was end
+		elseif IsValid(body) and body:GetClass() == "spacegrid_hull" and inside(body, ply:GetPos()) and moving(body) then found, ply.StarCoreWalkBody = body, body end
 		if not found then ply.StarCoreWalkBody = nil end
 	end
 	ply.StarCoreWalkCore = found
@@ -158,9 +176,34 @@ local function carry(ply, mv, before)
 			end
 			ply.StarCoreYaw = (ply.StarCoreYaw or 0) + math.AngleDifference(ca.y, last.ang.y)
 			ply.StarCoreShipSpeed = delta:Length() / engine.TickInterval()
+			-- (SpaceGrid chat's hunt_roofdrop: who comes aboard moving with the ship - jumped over from a ship alongside, out of
+			-- noclip at its speed - kept that speed on top of the carry and slid 120 to 320 units along the deck. On the first
+			-- carried step the ship's own speed is taken off his, once; from the ground or standing still nothing changes.) (not
+			-- right after a Stargate, rings or beaming: they set his speed themselves - with it he went back to 13 units in front of
+			-- the gate he came out of, rcshipgates)
+			-- (on a server at 100 ms it did not hold - noclip off at the ship's speed 516 off, roofdrop turn slid 91: the server does
+			-- two or three of his moves in one tick, so the first carried step had the ship standing still (nothing taken off,
+			-- and the chance was gone) or two ticks of its way (twice its speed, too much to be his). Waits for a step in which
+			-- the ship really moved, at most half a second, and counts the ticks since his last step.)
+			if ply.StarCoreWalkFresh and engine.TickCount() - (ply.StarCoreArrivedTick or -1000) > 66 then
+				-- (ticks since the ship's place in "last" was taken: carryNow below takes it anew in ticks without a move of his -
+				-- counted from his last move it was 2-3 ticks for one tick of the ship's way, a third of its speed)
+				local gap = math.max(engine.TickCount() - (last.tick or ply.StarCoreWalkTick or 0), 1)
+				local sv = delta / (engine.TickInterval() * gap)
+				local s = sv:Length()
+				local v = mv:GetVelocity()
+				local take = s > 50 and v:Dot(sv) > s * s * 0.5
+				if take then mv:SetVelocity(v - sv) end
+				if StarCore.WalkFreshLog then table.insert(StarCore.WalkFreshLog, { tick = engine.TickCount(), wait = engine.TickCount() - ply.StarCoreWalkFresh, gap = gap, ship = sv, vel = v, took = take, onGround = ply:OnGround() }) end   -- (tests read this)
+				ply.StarCoreWalkFresh = nil
+			end
 		elseif delta:LengthSqr() <= 1e-4 then ply.StarCoreShipSpeed = 0 end
 	end
-	ply.StarCoreWalkLast = { core = core, base = base, pos = cp, ang = ca }
+	-- (not after a Stargate, rings or beaming either: the half second of waiting reached past their 66 ticks, and the speed the
+	-- gate gave him was taken off - back to 9 in front of the gate)
+	if not (last and last.core == core and last.base == base) then ply.StarCoreWalkFresh = engine.TickCount() - (ply.StarCoreArrivedTick or -1000) > 66 and engine.TickCount() or nil
+	elseif ply.StarCoreWalkFresh and engine.TickCount() - ply.StarCoreWalkFresh > 33 then ply.StarCoreWalkFresh = nil end
+	ply.StarCoreWalkLast = { core = core, base = base, pos = cp, ang = ca, tick = engine.TickCount() }
 	ply.StarCoreWalkEnd = not named and { core = core, pos = mv:GetOrigin() } or nil
 	ply.StarCoreWalkTick = engine.TickCount()
 end
@@ -184,10 +227,19 @@ local onOther = -1   -- when he last stood on something else than the ship itsel
 local lastCn, chained   -- the newest move so far; the move done before in this go
 local devSince, devSeen   -- since when, and when last, the server had him somewhere else on the ship than his own game
 local function carryDrawn(ply, mv, cmd)
-	if not cvWalk:GetBool() or ply:InVehicle() or ply:GetMoveType() ~= MOVETYPE_WALK then offShip() return end
+	if not cvWalk:GetBool() or ply:InVehicle() or ply:GetMoveType() ~= MOVETYPE_WALK then
+		if StarCore.WalkTrace and drawn then StarCore.WalkTrace(cmd:CommandNumber(), "off: seat / move type") end
+		offShip() return
+	end
 	local core = shipOf(ply)
-	if not IsValid(core) then offShip() return end
-	if drawn and drawn.core ~= core then offShip() end
+	if not IsValid(core) then
+		if StarCore.WalkTrace and drawn then StarCore.WalkTrace(cmd:CommandNumber(), "off: no ship") end
+		offShip() return
+	end
+	if drawn and drawn.core ~= core then
+		if StarCore.WalkTrace then StarCore.WalkTrace(cmd:CommandNumber(), "ship found anew: " .. core:GetClass()) end
+		offShip()
+	end
 	local base = baseOf(ply, core)
 	local origin = mv:GetOrigin()
 	local cn = cmd:CommandNumber()
@@ -215,6 +267,8 @@ local function carryDrawn(ply, mv, cmd)
 		if own < 0.25 or not again and own <= there or again and own < 16 * 16 and own * 16 < there or not still and lastCn and cn <= lastCn and chained == cn - 1 and own < 60 * 60 then
 			from, fp, fa = e.base, e.pos, e.ang
 		end
+		-- (for a test only: which of the two was taken, and why - nil in play)
+		if StarCore.WalkTrace then StarCore.WalkTrace(cn, again, still, math.sqrt(own), math.sqrt(there), from == e.base, base, e.base, lastCn, chained) end
 	end
 	lastCn, chained = math.max(lastCn or 0, cn), cn
 	local np = LocalToWorld((WorldToLocal(origin, angle_zero, fp, fa)), angle_zero, from:GetPos(), from:GetAngles())
@@ -234,7 +288,13 @@ local function carryDrawn(ply, mv, cmd)
 	if ok then mv:SetOrigin(np) end
 	local yaw = core:GetAngles().y
 	local m = { cn = cn, base = base, pos = base:GetPos(), ang = base:GetAngles() }
-	if drawn and drawn.move and drawn.move.cn == cn then m.at = drawn.move.at else m.at = RealTime() end
+	-- (a move done again keeps the time it was first done: the view is drawn between the last two moves by that time. Kept only
+	-- when the move before was the same one, it began anew in every go after a message from the server - the newest move is never
+	-- the one before it there - and on a server the view stepped back a tick's way and on again with every message, walking on a
+	-- still SpaceGrid hull: 7 units, 30-63 frames in 2 s; rcview)
+	local before = ends[cn % 128]
+	if before and before.cn == cn and before.at then m.at = before.at
+	elseif drawn and drawn.move and drawn.move.cn == cn then m.at = drawn.move.at else m.at = RealTime() end
 	ends[cn % 128] = m
 	drawn = { core = core, base = base, yaw = yaw, move = m }
 end
@@ -275,7 +335,9 @@ end
 -- the feet first, and whoever came out stood in the horizon (server, test rcshipgates)
 if SERVER then
 	hook.Add("StarGate.Arrived", "StarCore.Walk", function(ply)
-		if not ply:IsPlayer() or not cvWalk:GetBool() then return end
+		if not ply:IsPlayer() then return end
+		ply.StarCoreArrivedTick = engine.TickCount()
+		if not cvWalk:GetBool() then return end
 		ply.StarCoreWalkCheck, ply.StarCoreWalkSpot = 0, ply:GetPos()
 		local core = shipOf(ply)
 		local base = IsValid(core) and (walkBody(core) or core)
@@ -306,7 +368,7 @@ if SERVER then
 			if ply.StarCoreEnd then ply.StarCoreEnd.pos, ply.StarCoreEnd.filled = np, true end
 			ply.StarCoreYaw = (ply.StarCoreYaw or 0) + math.AngleDifference(ca.y, last.ang.y)
 		end
-		last.pos, last.ang = cp, ca
+		last.pos, last.ang, last.tick = cp, ca, tick
 	end
 	-- A shot at somebody on the same flying ship (test rcshots: at 100 ms 0 of 13 hit in boost and in a climb): for a shot the server
 	-- takes the other players back to where they were in the world, the ship and who shoots from it not. On one ship they are

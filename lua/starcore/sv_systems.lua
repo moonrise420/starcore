@@ -4,12 +4,12 @@
 -- ===== tractor beam: pull an object to the ship or hold it in front of the ship =====
 -- it aimed with a thin line from the player's eyes, not from the camera the pilot sees (third person, look-around, menu
 -- open), and it took anything with physics. Now it picks what the pilot SEES: the client sends its camera (origin +
--- direction); the best thing near the middle of the view (an exact hit first, else the closest to the middle within a
--- few degrees, bigger things count bigger), only things in plain view and in reach. Never: the ship itself,
--- Stargates / DHDs / ramps of others, anything the gate spawner or the map placed, parented parts. A frozen prop is
--- frozen again where the beam lets it go (like the physics gun).: what the ship's owner or its pilot spawned is always
--- allowed, Stargates, DHDs and ramps too. Never, not even one's own: what the map or the gate spawner placed, and
--- parts fixed onto something else (a gate's inner ring).
+-- direction); the best thing near the middle of the view (an exact hit first, else the closest to the middle within a few
+-- degrees, bigger things count bigger), only things in plain view and in reach. Never: the ship itself, Stargates /
+-- DHDs / ramps of others, anything the gate spawner or the map placed, parented parts. A frozen prop is frozen again
+-- where the beam lets it go (like the physics gun).: what the ship's owner or its pilot spawned is always allowed,
+-- Stargates, DHDs and ramps too. Never, not even one's own: what the map or the gate spawner placed, and parts
+-- fixed onto something else (a gate's inner ring).
 --
 --
 local NO_TRACTOR = { "^stargate_", "^dhd_", "ramp", "^func_", "^prop_door", "^prop_dynamic", "^env_", "^info_", "^trigger_" }
@@ -35,6 +35,10 @@ end
 local function tractorAllowed(core, ent)
 	if not IsValid(ent) or ent:IsWorld() or StarCore.PartCore[ent] == core then return false, "tractor_bad_target" end
 	if not ent:IsPlayer() and not ent:IsNPC() and not tractorClassOK(core, ent) then return false, "tractor_bad_target" end
+	-- a big SpaceGrid ship: the beam set its frozen hull moving every tick, its keel froze it again, and a physics step
+	-- ran in between - a hull of many pieces moving as one body near the map: 1-2 fps, then a crash in the physics
+	-- (same limit as the physgun, SpaceGrid sv_keel.lua PHYSGUN_MAX)
+	if ent.SpaceGridHull and (ent.SGPieces or 0) > 80 then return false, "tractor_bad_target" end
 	if ent:IsPlayer() then
 		if ent:InVehicle() then return false, "tractor_bad_target" end
 		local c = StarCore.ContactOf(core, ent)

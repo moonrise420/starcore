@@ -143,7 +143,7 @@ function StarCore.SensorScan(core)
 			if not other.Cloaked or isFriend(core:GetNWEntity("starcore_owner"), other:GetNWEntity("starcore_owner")) then add(other, KIND.ship) end
 		end
 	end
-	if StarGate then
+	if StarGate and StarCore.CV.gateTracking:GetBool() then   -- (server setting: gates on the radar)
 		for _, g in ipairs(ents.FindByClass("stargate_*")) do
 			if IsValid(g) and g.IsStargate and g ~= core.Gate then add(g, KIND.gate) end
 		end

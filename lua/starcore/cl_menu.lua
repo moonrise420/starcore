@@ -524,7 +524,7 @@ local function buildGates(sheet)
 	elseif sg.near then -- (dialled from the nearest gate)
 		label(p, T("sg_near_gate", sg.near.name ~= "" and sg.near.name or sg.near.class, sg.near.address, sg.near.group), "DermaDefaultBold")
 	else
-		label(p, T("sg_no_ship_gate"), "DermaDefaultBold")
+		label(p, T(sg.tracking == false and "sg_no_ship_gate_notrack" or "sg_no_ship_gate"), "DermaDefaultBold")
 	end
 	local canDial = sg.hasGate or sg.near ~= nil
 	local status = label(p, "")
@@ -555,7 +555,8 @@ local function buildGates(sheet)
 	for _, g in ipairs(sg.list or {}) do
 		local addr = g.dial or g.address
 		if canDial and not g.dial then addr = addr .. " ✕" end
-		local line = list:AddLine(g.name, addr, U.Dist(g.dist))
+		-- (server setting starcore_gate_tracking 0: no distance comes)
+		local line = list:AddLine(g.name, addr, g.dist and U.Dist(g.dist) or "-")
 		line:SetSortValue(3, tonumber(g.dist) or 0)
 		line.gate = g
 		lines[g.id] = line
@@ -565,7 +566,7 @@ local function buildGates(sheet)
 		for _, g in ipairs(st.sg and st.sg.list or {}) do
 			local line = lines[g.id]
 			if IsValid(line) then
-				line:SetColumnText(3, U.Dist(g.dist))
+				line:SetColumnText(3, g.dist and U.Dist(g.dist) or "-")
 				line:SetSortValue(3, tonumber(g.dist) or 0)
 				line.gate = g
 			end
@@ -623,14 +624,19 @@ local function buildGates(sheet)
 	auto.OnChange = function(_, v) send("sg_irisauto", { on = v }) end
 	liveCheck(auto, "sg.irisAuto", function(st) return st.sg and st.sg.irisAuto end) -- AGP
 
-	button(p, T("btn_jump_gate"), function()
+	local jumpGate = button(p, T("btn_jump_gate"), function()
 		local g = sel()
 		if g then send("jump", { kind = "gate", id = g.id }) end
 	end)
-	button(p, T("btn_fly_gate"), function()
+	local flyGate = button(p, T("btn_fly_gate"), function()
 		local g = sel()
 		if g then send("autopilot", { kind = "gate", id = g.id }) end
 	end)
+	if sg.tracking == false then
+		jumpGate:SetEnabled(false)
+		flyGate:SetEnabled(false)
+		label(p, T("sg_tracking_off"))
+	end
 	return p
 end
 
@@ -1124,6 +1130,13 @@ local function buildSettings(sheet)
 	voice:DockMargin(4, 8, 4, 0)
 	voice:SetText(T("set_voice"))
 	voice:SetConVar("starcore_voice")
+	-- (walking in a flying ship, the view can tilt with it - cl_shipview.lua)
+	local sview = create("DCheckBoxLabel", p)
+	sview:Dock(TOP)
+	sview:DockMargin(4, 8, 4, 0)
+	sview:SetText(T("set_view_ship"))
+	sview:SetConVar("starcore_view_ship")
+	sview:SetTooltip(T("set_view_ship_help"))
 
 	-- units for every distance and speed (menu, screens, HUD): this player's own choice
 	label(p, " ")
@@ -1257,7 +1270,7 @@ local function gatesSig(sg)
 	local ids = {}
 	for _, g in ipairs(sg.list or {}) do ids[#ids + 1] = table.concat({ tostring(g.id), tostring(g.name), tostring(g.address), tostring(g.dial) }, "|") end
 	table.sort(ids) -- the server sorts by distance: flying past gates is no change
-	return table.concat({ tostring(sg.hasGate), tostring(sg.name), tostring(sg.address), tostring(sg.group), tostring(sg.class),
+	return table.concat({ tostring(sg.hasGate), tostring(sg.name), tostring(sg.address), tostring(sg.group), tostring(sg.class), tostring(sg.tracking),
 		sg.near and table.concat({ sg.near.id, tostring(sg.near.name), tostring(sg.near.address), tostring(sg.near.group) }, "|") or "" }, "|") .. "#" .. table.concat(ids, ";")
 end
 local function powerSig(pw)

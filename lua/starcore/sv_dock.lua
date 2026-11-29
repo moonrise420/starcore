@@ -146,14 +146,18 @@ function StarCore.FindCarrier(core)
 	return best
 end
 
--- the part of a ship everything is measured from: the core, or (a core parented to something) its first free physics part
+-- the part of a ship everything is measured from: its heaviest free physics part, the one the others hang on.
+-- (It was the core itself. A SpaceGrid ship's core is a small box welded to its keel: after a Stargate it swung 370
+-- units off its place for a few ticks, and a ship docked in it swung along - 311 units in one tick. Row 151)
 local function physRoot(core)
-	local p = core:GetPhysicsObject()
-	if not IsValid(core:GetParent()) and IsValid(p) then return core, p end
-	for _, e in ipairs(core.PhysParts or {}) do
-		local q = IsValid(e) and e:GetPhysicsObject()
-		if IsValid(q) then return e, q end
+	local best, bp, bm
+	local function try(e)
+		local q = IsValid(e) and not IsValid(e:GetParent()) and e:GetPhysicsObject()
+		if IsValid(q) and (not bm or q:GetMass() > bm) then best, bp, bm = e, q, q:GetMass() end
 	end
+	try(core)
+	for _, e in ipairs(core.PhysParts or {}) do try(e) end
+	return best, bp
 end
 
 local function jumping(core) return core.FTLData and core.FTLData.state == StarCore.FTL.JUMPING end

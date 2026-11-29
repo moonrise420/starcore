@@ -93,9 +93,9 @@ end
 local T = StarCore.T
 local U = StarCore.Units
 local SCALE = 0.1
-surface.CreateFont("StarCoreScreenBig", { font = "Roboto", size = 34, weight = 700 })
-surface.CreateFont("StarCoreScreen", { font = "Roboto", size = 24, weight = 500 })
-surface.CreateFont("StarCoreScreenSmall", { font = "Roboto", size = 19, weight = 400 })
+surface.CreateFont("StarCoreScreenBig", { font = "Roboto", size = 34, weight = 700, extended = true })
+surface.CreateFont("StarCoreScreen", { font = "Roboto", size = 24, weight = 500, extended = true })
+surface.CreateFont("StarCoreScreenSmall", { font = "Roboto", size = 19, weight = 400, extended = true })
 
 function ENT:ScreenFrame()
 	local mins, maxs = self:OBBMins(), self:OBBMaxs()

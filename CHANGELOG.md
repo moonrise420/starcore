@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.0.6
+**New**
+- Player setting "Walking aboard: view tilts with the ship" (ship menu R, Settings; off by default): walking in a flying ship, floor and walls stay straight on your screen.
+- Server setting "Ships track Stargates" (admin page, Ships). Off: the Gates tab lists only what the near or own gate can dial, with no distances, no gates on the radar and no jumping or flying to a gate. Dialling still works. Private gates are no jump target anymore either.
+
+**Fixed**
+- A ship docked in a carrier no longer jumps around in the hangar after a Stargate.
+- A ship's tractor beam no longer grabs a big SpaceGrid ship (over 80 pieces): the game dropped to 1-2 fps and then crashed. Small SpaceGrid ships and props are taken as before.
+- Walking or jumping on a SpaceGrid ship on a server, the view no longer shakes, and riding a lift in a turning ship it no longer jumps at the top.
+- Landing on a moving ship's deck you no longer slide along it.
+- A Wire value that is no number (0/0) on Forward, Turn, Up, Strafe, Pitch or Boost counts as no input (it was full stick and boost). The autopilot refuses a target of 1/0.
+- Russian, Czech and other letters are drawn in the addon's own fonts.
+
 ## 1.0.5
 **New**
 - Pick how your ship flies in the StarCore menu (Settings): Classic is the default and flies like before. In Free flight the mouse steers and the nose stays where you leave it. Acrobatic is the old free flight with loops and rolls.

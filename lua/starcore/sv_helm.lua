@@ -7,8 +7,8 @@ local function approach(cur, target, step)
 	return math.max(cur - step, target)
 end
 
--- How heavy a ship feels: 1 up to about 2000 units across, up to 3 for a very big one. A heavy ship tilts less far
--- and more slowly, and starts and stops its turns and climbs more softly.
+-- How heavy a ship feels: 1 up to about 2000 units across, up to 3 for a very big one. A heavy ship tilts less far and
+-- more slowly, and starts and stops its turns and climbs more softly.
 --
 local function heft(core)
 	local sz = core:GetNWVector("starcore_size")
@@ -82,8 +82,8 @@ end
 -- The ship's level frame, from the ship itself and not from how it hangs right now (after free flight the ship stayed
 -- "90 degrees tilted to its right, i cant bring it to normal", and W flew it sideways). It was taken as "the world's
 -- level at the front's heading" each time someone sat down: sitting down in a tilted ship made the tilt its new
--- level. Now: the pilot seat's up is the ship's up (seats stand on the deck); a seat within 2 degrees of upright counts
--- as upright (the old way). No pilot seat: the frame it had, else the world's level.
+-- level. Now: the pilot seat's up is the ship's up (seats stand on the deck); a seat within 2 degrees of upright counts as
+-- upright (the old way). No pilot seat: the frame it had, else the world's level.
 local function shipFrame(core)
 	local seat = core.PilotSeat
 	local up
@@ -112,6 +112,7 @@ StarCore.ShipFrame = shipFrame
 
 function StarCore.HelmRelock(core)
 	core.Helm.refAng = shipFrame(core)
+	core:SetNWAngle("starcore_level", core.Helm.refAng)   -- (the deck's frame for the view on board, cl_shipview.lua)
 	core.Helm.freeLocal = nil
 	core.Helm.freeOff = nil
 	core.Helm.holdYaw = nil
@@ -231,11 +232,11 @@ local function readMouseFree(core, ply, inp)
 	ply.StarCoreMouseX, ply.StarCoreMouseY = 0, 0
 	local sens = math.Clamp(ply:GetInfoNum("starcore_mouse_sens", 1), 0.2, 3)
 	-- The nose follows the mouse (free flight is "not really locked to the mouse ... i slowly lean forward ... and
-	-- its not smoothly linked to my mouse feeling ... there is a tipping point were its keeping to much"). The mouse
-	-- was a stick: it gave a turn speed that ran out slowly after the mouse stopped, so the nose went on past where the
-	-- mouse had stopped. Now the mouse moves a point the nose goes to (as far as the mouse moved, like the game's own
-	-- view, about 0.022 degrees a count), and the ship turns there and stops there: quick while far, slower near it,
-	-- never past it. Mouse down = nose down, as in level flight.
+	-- its not smoothly linked to my mouse feeling ... there is a tipping point were its keeping to much"). The mouse was
+	-- a stick: it gave a turn speed that ran out slowly after the mouse stopped, so the nose went on past where the mouse
+	-- had stopped. Now the mouse moves a point the nose goes to (as far as the mouse moved, like the game's own view,
+	-- about 0.022 degrees a count), and the ship turns there and stops there: quick while far, slower near it, never
+	-- past it. Mouse down = nose down, as in level flight.
 	local o = h.freeOff or { y = 0, p = 0 }
 	h.freeOff = o
 	local sa = core:LocalToWorldAngles(h.refAng or Angle())
@@ -271,7 +272,9 @@ local WIRE_AXES = { { "Forward", "fwd" }, { "Turn", "turn" }, { "Up", "up" }, { 
 local function wireValue(core, name)
 	local i = core.Inputs and core.Inputs[name]
 	local v = i and i.Value
-	return isnumber(v) and math.Clamp(v, -1, 1) or 0
+	-- (an E2's 0/0 is NaN, and math.Clamp(NaN, -1, 1) is -1 in the 64-bit game, 1 on a 32-bit server - full stick and
+	-- boost on. NaN is no input.)
+	return isnumber(v) and v == v and math.Clamp(v, -1, 1) or 0
 end
 local function addWire(core, inp)
 	if not core.Inputs then return end
@@ -429,9 +432,9 @@ function StarCore.HelmThink(core)
 		h.targetZ = nil
 	else
 		if not h.targetZ then h.targetZ = pivot.z + h.vel.z * 0.25 end -- stop softly where the climb ends
-		-- (test rcpilot: landed with Ctrl, the height where the descent would have ended lay under the ground - the helm
-		-- pressed the ship into it for good, 95 units a second: it ground and spun on the spot. A height it is held off for
-		-- half a second is taken as reached.)
+		-- (test rcpilot: landed with Ctrl, the height where the descent would have ended lay under the ground - the helm pressed
+		-- the ship into it for good, 95 units a second: it ground and spun on the spot. A height it is held off for half a
+		-- second is taken as reached.)
 		if math.abs(h.targetZ - pivot.z) > 4 and math.abs(meas.z) < 10 then
 			h.zStuck = (h.zStuck or 0) + dt
 			if h.zStuck > 0.5 then h.targetZ, h.zStuck = pivot.z, 0 end

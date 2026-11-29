@@ -6,7 +6,10 @@ function StarCore.AutopilotSet(core, target, follow)
 		return true
 	end
 	if core.Sleeping or core.TooBig then return false, core.TooBig and "too_big" or "second_core" end
-	if core.DockedTo then return false, "dock_is_docked" end   --
+	if core.DockedTo then return false, "dock_is_docked" end   -- (a Wire vector of 1/0 or 0/0 is no place
+	-- to fly to)
+	if isvector(target) and not (target.x == target.x and target.y == target.y and target.z == target.z
+		and math.abs(target.x) < 1e9 and math.abs(target.y) < 1e9 and math.abs(target.z) < 1e9) then return false, "outside_map" end
 	if not core.Helm.on then StarCore.HelmSetOn(core, true) end
 	if core.Helm.frozen then StarCore.SetFrozen(core, false) end
 	core.Autopilot = { pos = isvector(target) and target or nil, ent = IsEntity(target) and target or nil, follow = follow }

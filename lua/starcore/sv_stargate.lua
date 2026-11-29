@@ -97,6 +97,10 @@ end
 function SG.GateList(core, from)
 	local list = {}
 	if not SG.Available() then return list end
+	-- (server setting starcore_gate_tracking 0: only the gates the dialling gate can dial, no distance, in name order -
+	-- nothing that tells where a gate is; without a gate to dial from the list is empty)
+	local track = StarCore.CV.gateTracking:GetBool()
+	if not track and not IsValid(from) then return list end
 	local dial = {}
 	local own = core.Gate
 	if IsValid(from) and from.WireGetAddresses then
@@ -120,10 +124,12 @@ function SG.GateList(core, from)
 					entry.blocked = d.blocked == 1 or d.blocked == true
 				end
 			end
-			list[#list + 1] = entry
+			if track then list[#list + 1] = entry
+			elseif entry.dial then entry.dist = nil list[#list + 1] = entry end
 		end
 	end
-	table.sort(list, function(a, b) return a.dist < b.dist end)
+	if track then table.sort(list, function(a, b) return a.dist < b.dist end)
+	else table.sort(list, function(a, b) return tostring(a.name) < tostring(b.name) end) end
 	return list
 end
 
@@ -132,7 +138,7 @@ function SG.State(core)
 	if not SG.Available() then return nil end
 	local g = core.Gate
 	local from = SG.DialGate(core)
-	local st = { hasGate = IsValid(g), list = SG.GateList(core, from), irisAuto = core.SGIrisAuto ~= false }
+	local st = { hasGate = IsValid(g), list = SG.GateList(core, from), irisAuto = core.SGIrisAuto ~= false, tracking = StarCore.CV.gateTracking:GetBool() }
 	if IsValid(g) then
 		st.name = g.GetGateName and g:GetGateName() or ""
 		st.address = g.GetGateAddress and g:GetGateAddress() or ""
@@ -215,6 +221,8 @@ end
 -- "jump to a gate": in front of the gate, with room for the whole ship
 function SG.JumpSpot(core, gate)
 	if not IsValid(gate) or not gate.IsStargate then return nil end
+	-- (a private gate is not in the list, and with gate tracking off no gate is a jump target - also not by a made-up id)
+	if (gate.GetPrivate and gate:GetPrivate()) or not StarCore.CV.gateTracking:GetBool() then return nil end
 	local size = core.LocalMaxs and (core.LocalMaxs - core.LocalMins) or Vector(200, 200, 200)
 	local radius = math.max(size.x, size.y) * 0.6
 	local centerWorld = StarCore.ShipCenter(core)

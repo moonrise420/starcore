@@ -11,7 +11,7 @@ local FLAGS = { FCVAR_ARCHIVE, FCVAR_REPLICATED, FCVAR_NOTIFY }
 StarCore.CV = {
 	maxParts     = CreateConVar("starcore_max_parts", "600", FLAGS, "Most props one StarCore ship may have", 10, 5000),
 	maxSpeed     = CreateConVar("starcore_max_speed", "2500", FLAGS, "Highest flight speed (units per second)", 100, 20000),
-	allowJump    = CreateConVar("starcore_allow_jump", "1", FLAGS, "Ships may make hyperspace jumps (2026-11-16, a Workshop player's wish)", 0, 1),
+	allowJump    = CreateConVar("starcore_allow_jump", "1", FLAGS, "Ships may make hyperspace jumps", 0, 1),
 	jumpRange    = CreateConVar("starcore_jump_range", "0", FLAGS, "Longest hyperspace jump in units (0 = whole map)", 0, 1000000),
 	chargeMin    = CreateConVar("starcore_jump_charge_min", "2", FLAGS, "Shortest jump charge time in seconds", 0, 60),
 	cooldownMin  = CreateConVar("starcore_jump_cooldown_min", "4", FLAGS, "Shortest time between two jumps in seconds", 0, 600),
@@ -36,6 +36,9 @@ StarCore.CV = {
 	-- (alone he could not fight his own second ship) own ships count as other ships for weapons
 	shootOwnShips = CreateConVar("starcore_shoot_own_ships", "1", FLAGS, "Ships may target and shoot back at other ships of the same owner", 0, 1),
 	carryPlayers = CreateConVar("starcore_jump_carry_players", "1", FLAGS, "Players standing inside a ship jump with it", 0, 1),
+	-- (a Workshop player: "tracking stargates makes finding bases way too easy") 0 = the ship's gate list has no distances
+	-- and only gates its gate can dial, gates are not on the radar, no jump or flight to a gate; dialling stays
+	gateTracking = CreateConVar("starcore_gate_tracking", "1", FLAGS, "Ships track Stargates: gate list with distances, gates on the radar, jump or fly to a gate (0 = off, dialling stays)", 0, 1),
 }
 if SERVER then
 	CreateConVar("sbox_maxstarcores", "2", { FCVAR_ARCHIVE, FCVAR_NOTIFY }, "Most StarCores per player")

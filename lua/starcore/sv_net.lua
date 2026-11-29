@@ -89,7 +89,9 @@ handlers.jump = function(core, ply, d)
 	local target
 	if d.kind == "mark" and isnumber(d.index) then target = { kind = "mark", index = math.floor(d.index) }
 	elseif d.kind == "coord" and isvector(d.pos) then target = { kind = "coord", pos = d.pos }
-	elseif d.kind == "gate" and isnumber(d.id) then target = { kind = "gate", id = math.floor(d.id) }
+	elseif d.kind == "gate" and isnumber(d.id) then
+		if not StarCore.CV.gateTracking:GetBool() then StarCore.Notify(ply, "disabled_by_server", NOTIFY_ERROR) return end
+		target = { kind = "gate", id = math.floor(d.id) }
 	elseif d.kind == "contact" and isnumber(d.id) then target = { kind = "contact", id = math.floor(d.id) }
 	elseif d.kind == "owner" then target = { kind = "owner" } end
 	if not target then return end
@@ -167,6 +169,7 @@ handlers.autopilot = function(core, ply, d)
 		target = core.Marks[math.floor(d.index)].pos + (StarCore.ShipCenter(core) - core:GetPos())
 	elseif d.kind == "coord" and isvector(d.pos) then target = d.pos
 	elseif d.kind == "gate" and isnumber(d.id) and StarCore.SG and StarCore.SG.Available() then
+		if not StarCore.CV.gateTracking:GetBool() then StarCore.Notify(ply, "disabled_by_server", NOTIFY_ERROR) return end
 		local spot = StarCore.SG.JumpSpot(core, Entity(math.floor(d.id)))
 		target = spot and spot + (StarCore.ShipCenter(core) - core:GetPos())
 	elseif d.kind == "contact" and isnumber(d.id) then
