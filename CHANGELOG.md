@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.0.7
+**Fixed**
+- A ship copied while it flew came out of a dupe hanging in the air with its core off. Pasted ships (GMod Duplicator, Dupes tab, Workshop dupes, Advanced Duplicator 2, saves) now come in like landed ones and switch on.
+- When the hover refuses to switch on, StarCore now says why: ship disabled, docked, a second core, or too big - with the part count and the server's limit (admin setting "Max. parts per ship", 600 by default). The Helm tab shows "ship disabled" too.
+
+**Changed**
+- Only loose parts (with their own physics) count toward the server's part limit. Parented props ride along with their parent and cost next to nothing, so big ships built from parented props fly at the default limit.
+
+**New**
+- The first time you sit in a pilot seat, a second hint says where the third person view is (R menu, Helm tab, View) and that the mouse wheel zooms. All 12 languages.
+
 ## 1.0.6
 **New**
 - Player setting "Walking aboard: view tilts with the ship" (ship menu R, Settings; off by default): walking in a flying ship, floor and walls stay straight on your screen.

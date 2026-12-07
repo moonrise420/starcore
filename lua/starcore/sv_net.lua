@@ -28,6 +28,8 @@ local handlers = {}
 
 handlers.hover = function(core, ply, d)
 	StarCore.HelmSetOn(core, d.on == true)
+	-- (a player: "even when I try to turn it on it stays off" - a refused switch-on said nothing: say why)
+	if d.on == true and core.Helm and not core.Helm.on then StarCore.NotifyHelmRefusal(core, ply) end
 	return d.quiet == true   -- (the hover key of the pilot seat: no menu window comes up)
 end
 

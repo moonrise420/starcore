@@ -9,7 +9,7 @@ NOTIFY_CLEANUP = NOTIFY_CLEANUP or 4
 local FLAGS = { FCVAR_ARCHIVE, FCVAR_REPLICATED, FCVAR_NOTIFY }
 
 StarCore.CV = {
-	maxParts     = CreateConVar("starcore_max_parts", "600", FLAGS, "Most props one StarCore ship may have", 10, 5000),
+	maxParts     = CreateConVar("starcore_max_parts", "600", FLAGS, "Most loose (not parented) props one StarCore ship may have; parented props do not count", 10, 5000),
 	maxSpeed     = CreateConVar("starcore_max_speed", "2500", FLAGS, "Highest flight speed (units per second)", 100, 20000),
 	allowJump    = CreateConVar("starcore_allow_jump", "1", FLAGS, "Ships may make hyperspace jumps", 0, 1),
 	jumpRange    = CreateConVar("starcore_jump_range", "0", FLAGS, "Longest hyperspace jump in units (0 = whole map)", 0, 1000000),

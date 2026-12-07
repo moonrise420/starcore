@@ -7,7 +7,7 @@ StarCore turns whatever you built into a real spaceship. Weld one core to your b
 ## Install
 **Steam Workshop (easiest):** subscribe [there](https://steamcommunity.com/sharedfiles/filedetails/?id=3840678974).
 
-**By hand:** download `starcore-1.0.6.zip` from [Releases](../../releases/latest) and unpack it into
+**By hand:** download `starcore-1.0.7.zip` from [Releases](../../releases/latest) and unpack it into
 `garrysmod/addons/` (you get the folder `garrysmod/addons/starcore`).
 
 ## Bugs, problems and wishes
@@ -33,6 +33,7 @@ Please use [Issues](../../issues): pick *Bug report* or *Wish or idea*. On the S
 - Hover, height lock, WASD, turn, climb and dive, boost - or steer with the mouse, also in free flight with loops and rolls
 - Keys you can change for looking around (Alt: hold or tap), mouse steering, hover, freeze, tractor beam (grab, pull in, push away), cloak, docking and weapon aim
 - Walk around the bridge while the ship flies: nobody slides off
+- First or third person in every seat; in third person the mouse wheel zooms (R menu, Helm tab, View)
 - Autopilot: fly to a point or follow a target, climbing over obstacles on the way
 - Carriers: small ships dock in bigger ones and fly, jump and go through Stargates with them
 - Hyperspace jumps to saved marks or coordinates, with safety checks before every jump, and three jump effects to choose from. Loose cargo and standing players jump along
@@ -53,6 +54,7 @@ With Ascension Gates (or CAP, CAP Enhanced, EAP): the ship's own gate and iris, 
 - Pilot HUD in three looks and ship screens with true speed and height, in your own units (metres, feet or game units)
 - One window for everything, which stays open while you fly
 - Wire inputs and outputs for E2 fans
+- Ships keep their settings, marks and crew seats in dupes (GMod Duplicator, Dupes tab, Workshop dupes, Advanced Duplicator 2) and in game saves
 
 ---
 

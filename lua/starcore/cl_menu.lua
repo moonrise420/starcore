@@ -346,6 +346,7 @@ local function buildHelm(sheet)
 		local on = current:GetNWBool("starcore_hover")
 		local txt = on and T("hover_on") or T("hover_off")
 		if current:GetNWBool("starcore_frozen") then txt = txt .. " · " .. T("frozen") end
+		if current:GetNWBool("starcore_disabled") then txt = T("ship_disabled") end   -- (it stayed off without a word)
 		if current:GetNWBool("starcore_toobig") then txt = T("too_big") end
 		if current:GetNWBool("starcore_sleeping") then txt = T("second_core") end
 		if IsValid(current:GetNWEntity("starcore_docked")) then txt = T("hud_docked", current:GetNWString("starcore_docked_name", "?")) end

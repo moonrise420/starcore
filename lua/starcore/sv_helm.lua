@@ -123,6 +123,20 @@ function StarCore.HelmRelock(core)
 	core.Helm.angvel = Vector(0, 0, 0)
 end
 
+-- why the hover will not switch on (the text key and its values), or nil. (a ship over the part limit stayed off with only a
+-- line in the Helm tab - big ships from Workshop dupes go over the 600 easily)
+function StarCore.HelmRefusal(core)
+	if core.Disabled then return "ship_disabled" end
+	if core.DockedTo then return "dock_is_docked" end
+	if core.TooBig then return "too_big_parts", core.PhysCount or #(core.PhysParts or {}), StarCore.CV.maxParts:GetInt() end
+	if core.Sleeping then return "second_core" end
+end
+
+function StarCore.NotifyHelmRefusal(core, ply)
+	local why, a, b = StarCore.HelmRefusal(core)
+	if why then StarCore.Notify(ply, why, NOTIFY_ERROR, a, b) end
+end
+
 function StarCore.HelmSetOn(core, on)
 	if not IsValid(core) or not core.Helm then return end
 	if on and (core.Sleeping or core.TooBig or core.Disabled or core.DockedTo) then return end   -- (docked: the big ship flies it)
@@ -727,8 +741,14 @@ hook.Add("PlayerEnteredVehicle", "StarCore.Helm", function(ply, veh)
 			-- docked in a bigger ship (sv_dock.lua): its helm stays off, the dock key lets go
 			if core.DockedTo then StarCore.Notify(ply, "dock_docked_hint", NOTIFY_HINT, StarCore.ShipLabel(core.DockedTo)) return end
 			if not core.Helm.on then StarCore.HelmSetOn(core, true) else StarCore.HelmRelock(core) end
-			-- the keys hint only the first time per game
-			if not ply.StarCorePilotHinted then ply.StarCorePilotHinted = true; StarCore.Notify(ply, "pilot_hint", NOTIFY_HINT) end
+			if not core.Helm.on then StarCore.NotifyHelmRefusal(core, ply) end
+			-- the keys hint only the first time per game (players asked for a third person view with zoom - it was there,
+			-- but only in the menu: say where)
+			if not ply.StarCorePilotHinted then
+				ply.StarCorePilotHinted = true
+				StarCore.Notify(ply, "pilot_hint", NOTIFY_HINT)
+				timer.Simple(1.5, function() if IsValid(ply) then StarCore.Notify(ply, "pilot_hint_view", NOTIFY_HINT) end end)
+			end
 			return
 		end
 	end

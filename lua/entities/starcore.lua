@@ -186,7 +186,7 @@ local RUNTIME = {
 	"Hostiles", "Target", "TargetLock", "Contacts", "Viewers", "Engage", "Firing", "Weapons", "NextWeapons", "NextSensor",
 	"Tractor", "Transporter", "NextBeam", "Cloaked", "CloakSaved", "ExtraParts", "Excluded", "PilotSeat", "SeatRoles",
 	"Parts", "PhysParts", "Seats", "Screens", "Shields", "PowerSources", "RDPart", "Gate", "Iris", "SGOutbound", "SGIrisByUs", "SGNear", "SGDialled", "SGDialledAt",
-	"Sleeping", "TooBig", "Destroyed", "Mass", "LocalMins", "LocalMaxs", "CombatMarked",
+	"Sleeping", "TooBig", "PhysCount", "Destroyed", "Mass", "LocalMins", "LocalMaxs", "CombatMarked",
 	"DockedTo", "DockRoot", "DockRel", "OwnParts", "OwnMins", "OwnMaxs",   -- (docking, sv_dock.lua; a pasted ship is not docked)
 	"PowerRate", "LastStored", "LastStoredT", "LowPowerWarned", "ShieldWasUp", "ShieldOffByUs", "NextAutoShield",
 	"NextScan", "NextSG", "NextPower", "NextCrew", "NextWireOut", "WireLast", "VoiceLast",
@@ -294,6 +294,21 @@ function ENT:PostEntityPaste(ply, ent, created)
 	end
 	-- AGP: a new ship: its own running state, its own Wire ports, and the wires into it made again
 	freshState(self)
+	-- (a player: a pasted ship "spawns turned off". A ship copied while it flew came in with the flight's physics: gravity off
+	-- on its props and the core's saved drag, so it hung in the air with the core off. It gets them back as when the hover is
+	-- switched off, once the paste has made every part)
+	timer.Simple(0, function()
+		if not IsValid(self) or not self.Helm or self.Helm.on then return end
+		StarCore.Scan(self)
+		for _, e in ipairs(self.PhysParts or {}) do
+			local p = IsValid(e) and e:GetPhysicsObject()
+			if IsValid(p) then
+				p:EnableGravity(true)
+				StarCore.HelmDrag(e, p, false)
+				p:Wake()
+			end
+		end
+	end)
 	if StarCore.IdentityPasted then StarCore.IdentityPasted(self) end   -- (name kept, a new number if taken)
 	if self.Disabled then self:SetNWBool("starcore_disabled", true) end   -- (the hull damage came along: so does being disabled)
 	ownWirePorts(self, created)

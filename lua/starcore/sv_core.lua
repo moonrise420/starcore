@@ -78,7 +78,11 @@ function StarCore.Scan(core)
 	core.Sleeping = IsValid(other) and other:EntIndex() < core:EntIndex()
 	core:SetNWBool("starcore_sleeping", core.Sleeping == true)
 
-	local tooBig = #parts > StarCore.CV.maxParts:GetInt()
+	-- (big ships from Workshop dupes must fly. Only the parts with their own physics count: the helm moves each of them every
+	-- tick. Parented props ride along with their parent and cost next to nothing - big dupes are mostly parented, and
+	-- counting them stopped such ships at 600 props)
+	core.PhysCount = #phys
+	local tooBig = #phys > StarCore.CV.maxParts:GetInt()
 	core.TooBig = tooBig
 	core:SetNWBool("starcore_toobig", tooBig)
 
