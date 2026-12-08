@@ -7,7 +7,7 @@ StarCore turns whatever you built into a real spaceship. Weld one core to your b
 ## Install
 **Steam Workshop (easiest):** subscribe [there](https://steamcommunity.com/sharedfiles/filedetails/?id=3840678974).
 
-**By hand:** download `starcore-1.0.7.zip` from [Releases](../../releases/latest) and unpack it into
+**By hand:** download `starcore-1.0.8.zip` from [Releases](../../releases/latest) and unpack it into
 `garrysmod/addons/` (you get the folder `garrysmod/addons/starcore`).
 
 ## Bugs, problems and wishes
@@ -35,6 +35,8 @@ Please use [Issues](../../issues): pick *Bug report* or *Wish or idea*. On the S
 - Walk around the bridge while the ship flies: nobody slides off
 - First or third person in every seat; in third person the mouse wheel zooms (R menu, Helm tab, View)
 - Autopilot: fly to a point or follow a target, climbing over obstacles on the way
+- Tactical map (R menu, Map tab): click places, then fly the route or patrol it, also with nobody in the seat
+- F1 in the pilot seat lists the ship's keys
 - Carriers: small ships dock in bigger ones and fly, jump and go through Stargates with them
 - Hyperspace jumps to saved marks or coordinates, with safety checks before every jump, and three jump effects to choose from. Loose cargo and standing players jump along
 
@@ -73,7 +75,7 @@ All Ascension Gates addons in one click: [Ascension Gates - Complete](https://st
 4. Press R for the ship window: helm, jump, radar, power, ship and settings - plus Stargate with a gate addon.
 
 ## Server settings
-Admins find StarCore's server settings in the spawn menu under *Utilities > Admin > StarCore*: speed and prop limits, jumps on/off, jump range and charge time, hull damage, weapons, shooting at your own other ships, how often "under attack" shows, tractor beams, cloak, fleets, self-destruct, Stargate tracking (gate list, radar, jump to a gate). Only admins can change them. The most cores per player is the console setting **sbox_maxstarcores**.
+Admins find StarCore's server settings in the spawn menu under *Utilities > Admin > StarCore*: speed and prop limits, jumps on/off, jump range and charge time, hull damage, weapons, shooting at your own other ships, how often "under attack" shows, tractor beams, cloak, fleets, self-destruct, Stargate tracking (gate list, radar, jump to a gate). Only admins can change them. The most cores per player (**sbox_maxstarcores**) is on that page too.
 
 ## Privacy
 StarCore collects nothing and never goes online on its own. The Workshop, GitHub and tip buttons in its menu only open a page when you click them.

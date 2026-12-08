@@ -739,3 +739,126 @@ concommand.Add("starcore_hud_measure", function()
 			"limit_armour", limitArmour)
 	end
 end)
+-- Controls list in the pilot seat (as on Ascension Gates' ships): folded to a small "Controls [F1]" box at the bottom
+-- right; the help key (starcore_key_help, F1) opens and closes it. Every key as this player has it set - the game's
+-- own binds and StarCore's key settings - and only what this ship and flight mode use. starcore_keys_open 1 = open
+-- when sitting down. While in a pilot seat the help key does nothing else.
+local cvKeyHelp, cvKeysOpen = GetConVar("starcore_key_help"), GetConVar("starcore_keys_open")
+local KSHORT = { MOUSE1 = "LMB", MOUSE2 = "RMB", MOUSE3 = "MMB", MOUSE4 = "M4", MOUSE5 = "M5", MWHEELUP = "WHEEL", MWHEELDOWN = "WHEEL",
+	UPARROW = "UP", DOWNARROW = "DOWN", LEFTARROW = "LEFT", RIGHTARROW = "RIGHT", BACKSPACE = "BKSP", CAPSLOCK = "CAPS" }
+local function shortName(n)
+	if not n or n == "" then return nil end
+	n = n:upper()
+	return KSHORT[n] or n
+end
+local function keyOf(cv)   -- a StarCore key setting (KEY_ / MOUSE_ code, 0 = none)
+	local k = cv and cv:GetInt() or 0
+	if k <= 0 then return nil end
+	return shortName(input.GetKeyName(k))
+end
+local function bindOf(bind) return shortName(input.LookupBinding(bind, true)) end
+local function helpKey()
+	local k = cvKeyHelp and cvKeyHelp:GetInt() or 0
+	return k > 0 and k or KEY_F1
+end
+local function both(a, b)
+	if a and b then return a .. " " .. b end
+	return a or b
+end
+local function controlRows(core)
+	local rows = {}
+	local function add(key, label) if key then rows[#rows + 1] = { key, label } end end
+	local free = cvFree and cvFree:GetBool()
+	local mouse = (cvMouse and cvMouse:GetBool()) or free or (cvDirect and cvDirect:GetBool())
+	add(both(bindOf("+forward"), bindOf("+back")), T("ctl_fly"))
+	if mouse then add(T("ctl_mouse"), T("ctl_steer")) end
+	add(both(bindOf("+moveleft"), bindOf("+moveright")), free and T("ctl_roll") or (mouse and T("ctl_strafe") or T("ctl_turn")))
+	add(both(bindOf("+jump"), bindOf("+duck")), T("ctl_updown"))
+	add(bindOf("+speed"), T("ctl_boost"))
+	add(keyOf(cvKeyLook), T("key_look"))
+	add(keyOf(cvKeyMouse), T("key_mouse"))
+	add(keyOf(cvKeyHover), T("key_hover"))
+	add(keyOf(cvKeyFreeze), T("key_freeze"))
+	if core:GetNWInt("starcore_weapons") > 0 then
+		add(bindOf("+attack"), T("ctl_fire"))
+		add(bindOf("+attack2"), T("ctl_target"))
+		add(keyOf(cvKeyAim), T("key_aim"))
+	end
+	if StarCore.CV.allowTractor:GetBool() then
+		add(keyOf(cvKeyTractor), T("key_tractor"))
+		add(keyOf(cvKeyPull), T("key_tractor_pull"))
+		add(keyOf(cvKeyPush), T("key_tractor_push"))
+	end
+	if StarCore.CV.allowCloak:GetBool() then add(keyOf(cvKeyCloak), T("key_cloak")) end
+	add(keyOf(cvKeyDock), T("key_dock"))
+	add(bindOf("+reload"), T("ctl_menu"))
+	hook.Run("StarCore.ControlRows", core, add)   -- (other addons add the keys of their own seats: SpaceGrid's view key)
+	add("WHEEL", T("ctl_zoom"))
+	return rows
+end
+StarCore.ControlRows = controlRows   -- (the test reads the list)
+
+local PLATE_BG, PLATE_LINE = Color(8, 12, 18, 200), Color(140, 220, 255, 70)
+local plateOpen, helpWas, plateCore = false, false, nil
+local function drawControls(core)
+	local s = ScrH() / 480
+	local pad = round(6 * s)
+	local right = ScrW() - round(10 * s)
+	local head = T("ctl_title")
+	local hk = "[" .. (shortName(input.GetKeyName(helpKey())) or "F1") .. "]"
+	local headW = width(head, F_TEXT) + round(8 * s) + width(hk, F_SMALL)
+	if not plateOpen then
+		-- folded: beside the HUD band, in the corner the band leaves free
+		local w, h = headW + pad * 2, round(15 * s)
+		local x, y = right - w, floor(468 * s) - h
+		draw.RoundedBox(4, x, y, w, h, PLATE_BG)
+		text(head, F_TEXT, x + pad, y + h / 2, FG4, LEFT, true)
+		text(hk, F_SMALL, x + w - pad, y + h / 2, ACC4, RIGHT, true)
+		return
+	end
+	local rows = controlRows(core)
+	local kw, lw = round(22 * s), 0
+	for _, r in ipairs(rows) do
+		kw = max(kw, width(r[1], F_SMALL) + round(8 * s))
+		lw = max(lw, width(r[2], F_SMALL))
+	end
+	kw = min(kw, round(64 * s))
+	local rowH = round(11 * s)
+	local w = min(max(kw + lw + pad * 3, headW + pad * 2), floor(ScrW() * 0.36))
+	local h = round(18 * s) + #rows * rowH + pad
+	-- open: at the right, above the HUD band and above the game's hint popups
+	local x, y = right - w, max(floor(330 * s) - h, round(8 * s))
+	draw.RoundedBox(6, x, y, w, h, PLATE_BG)
+	text(head, F_TEXT, x + pad, y + round(9 * s), FG4, LEFT, true)
+	text(hk, F_SMALL, x + w - pad, y + round(9 * s), ACC4, RIGHT, true)
+	surface.SetDrawColor(PLATE_LINE)
+	surface.DrawRect(x + pad, y + round(17 * s), w - pad * 2, 1)
+	for i, r in ipairs(rows) do
+		local ry = y + round(19 * s) + (i - 1) * rowH
+		local mid = ry + rowH / 2
+		surface.SetDrawColor(PLATE_LINE)
+		surface.DrawOutlinedRect(x + pad, ry + 1, kw, rowH - 2)
+		local kt, kf = fit("ctlk" .. i, r[1], F_SMALL, nil, kw - round(4 * s))
+		text(kt, kf, x + pad + kw / 2, mid, FG4, CENTER, false)
+		local lt, lf = fit("ctll" .. i, r[2], F_SMALL, nil, w - kw - pad * 3)
+		text(lt, lf, x + pad * 2 + kw, mid, DIM4, LEFT, true)
+	end
+end
+
+hook.Add("HUDPaint", "StarCore.Controls", function()
+	if not cvHud:GetBool() then return end
+	local core = pilotCore()
+	if not IsValid(core) then plateCore = nil return end
+	if core ~= plateCore then plateCore = core; plateOpen = cvKeysOpen and cvKeysOpen:GetBool() or false end
+	local k = helpKey()
+	local down = (k >= MOUSE_FIRST and k <= MOUSE_LAST and input.IsMouseDown(k) or input.IsKeyDown(k)) and not vgui.CursorVisible()
+	if down and not helpWas then plateOpen = not plateOpen end
+	helpWas = down
+	drawControls(core)
+end)
+concommand.Add("starcore_toggle_controls", function() plateOpen = not plateOpen end)   -- (also bindable to any key)
+
+-- in a pilot seat the help key only folds / unfolds the list (its own bind, the game's help, is skipped there)
+hook.Add("PlayerBindPress", "StarCore.ControlsKey", function(_, _, _, code)
+	if code == helpKey() and IsValid(pilotCore()) then return true end
+end)

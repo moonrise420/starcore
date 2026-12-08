@@ -1221,6 +1221,7 @@ local function buildSettings(sheet)
 	binder("key_cloak", "starcore_key_cloak")
 	binder("key_dock", "starcore_key_dock")   -- (carriers)
 	binder("key_aim", "starcore_key_aim")   -- (gunners aim with the crosshair)
+	binder("key_help", "starcore_key_help")   -- the controls list in the pilot seat (cl_hud.lua)
 	local kh = label(p, T("seatkeys_help"))
 	kh:SetWrap(true)
 	kh:SetAutoStretchVertical(true)
@@ -1282,11 +1283,152 @@ local function powerSig(pw)
 end
 local function themeOf(st) return st and st.settings and st.settings.theme or 1 end
 
+-- Tactical map: the land around the ship seen from above. Left click adds a place to the route, right click takes the
+-- last one off, the wheel zooms. "Fly route" hands it to the autopilot (sv_autopilot.lua StarCore.RouteSet: it climbs
+-- over what is in the way); "Patrol" flies it again and again. It goes on when the pilot gets up; a pilot key stops
+-- it.
+StarCore.MapDraft = StarCore.MapDraft or {}
+local MAPBG, MAPGRID = Color(5, 15, 25, 255), Color(140, 220, 255, 40)
+local ROUTE, ROUTE_ON, MARKCOL = Color(255, 200, 80), Color(120, 255, 140), Color(200, 160, 255)
+local function buildMap(sheet)
+	local p = create("DPanel", sheet)
+	p.Paint = nil
+	local id = IsValid(current) and current:EntIndex() or 0
+	local d = StarCore.MapDraft[id] or { points = {}, zoom = 4000, loop = false }
+	StarCore.MapDraft[id] = d
+	local help = create("DLabel", p)
+	help:Dock(TOP)
+	help:DockMargin(4, 2, 4, 2)
+	help:SetText(T("map_help"))
+	help:SetWrap(true)
+	help:SetAutoStretchVertical(true)
+	local row = create("DPanel", p)
+	row:Dock(BOTTOM)
+	row:DockMargin(4, 4, 4, 2)
+	row:SetTall(26)
+	row.Paint = nil
+	local function rb(text, fn)
+		local b = create("DButton", row)
+		b:Dock(LEFT)
+		b:DockMargin(0, 0, 4, 0)
+		b:SetWide(84)
+		b:SetText(text)
+		b.DoClick = fn
+		return b
+	end
+	rb(T("map_fly"), function()
+		if #d.points == 0 then return end
+		local pts = {}
+		for i, q in ipairs(d.points) do pts[i] = { x = q.x, y = q.y } end
+		send("route", { points = pts, loop = d.loop })
+	end)
+	rb(T("map_stop"), function() send("autopilot", { stop = true }) end)
+	rb(T("map_clear"), function() d.points = {} end)
+	local loop = create("DCheckBoxLabel", row)
+	loop:Dock(LEFT)
+	loop:DockMargin(6, 5, 0, 0)
+	loop:SetText(T("map_patrol"))
+	loop:SetValue(d.loop and 1 or 0)
+	loop.OnChange = function(_, v) d.loop = v end
+	local view = create("DPanel", p)
+	view:Dock(FILL)
+	view:DockMargin(4, 0, 4, 0)
+	view:SetCursor("crosshair")
+	local function frame0(w, h)
+		local c = current:GetPos()
+		local hx = d.zoom
+		return c, hx, hx * h / math.max(w, 1)
+	end
+	-- map place <-> panel point (screen up = world +y, right = +x)
+	local function toPanel(c, hx, hy, w, h, x, y) return w / 2 + (x - c.x) / hx * (w / 2), h / 2 - (y - c.y) / hy * (h / 2) end
+	view.Paint = function(self, w, h)
+		draw.RoundedBox(6, 0, 0, w, h, MAPBG)
+		if not IsValid(current) then return end
+		local c, hx, hy = frame0(w, h)
+		-- the land from above: a camera high over the ship (below the sky), looking straight down
+		local up = util.TraceLine({ start = c, endpos = c + Vector(0, 0, 16000), mask = MASK_SOLID_BRUSHONLY })
+		local sx, sy = self:LocalToScreen(0, 0)
+		render.RenderView({ origin = Vector(c.x, c.y, math.max(up.HitPos.z - 16, c.z + 200)), angles = Angle(90, 90, 0),
+			x = sx, y = sy, w = w, h = h, drawviewmodel = false, drawhud = false, dopostprocess = false, bloomtone = false,
+			znear = 4, zfar = 60000, ortho = { left = -hx, right = hx, top = -hy, bottom = hy } })
+		-- a grid, every 1000 units (or 10000 when far out)
+		local step = hx > 12000 and 10000 or 1000
+		surface.SetDrawColor(MAPGRID)
+		for gx = math.ceil((c.x - hx) / step) * step, c.x + hx, step do local px = toPanel(c, hx, hy, w, h, gx, c.y) surface.DrawLine(px, 0, px, h) end
+		for gy = math.ceil((c.y - hy) / step) * step, c.y + hy, step do local _, py = toPanel(c, hx, hy, w, h, c.x, gy) surface.DrawLine(0, py, w, py) end
+		-- marks
+		for _, m in ipairs(state and state.marks or {}) do
+			if m.pos then
+				local px, py = toPanel(c, hx, hy, w, h, m.pos.x, m.pos.y)
+				draw.RoundedBox(2, px - 4, py - 4, 8, 8, MARKCOL)
+				draw.SimpleTextOutlined(m.name or "", "DermaDefault", px + 7, py, MARKCOL, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER, 1, color_black)
+			end
+		end
+		-- contacts
+		local data = StarCore.Radar[current]
+		for _, ct in ipairs(data and data.list or {}) do
+			if IsValid(ct.ent) then
+				local q = ct.ent:GetPos()
+				local px, py = toPanel(c, hx, hy, w, h, q.x, q.y)
+				draw.RoundedBox(2, px - 3, py - 3, 6, 6, IFFCOL[ct.iff] or color_white)
+			end
+		end
+		-- the route: what is flown now in green, a patrol closes the loop
+		local leg = current:GetNWInt("starcore_route_leg")
+		local pts = d.points
+		for i, q in ipairs(pts) do
+			local px, py = toPanel(c, hx, hy, w, h, q.x, q.y)
+			local nx = pts[i + 1] or (d.loop and #pts > 1 and pts[1]) or nil
+			if nx then
+				local qx, qy = toPanel(c, hx, hy, w, h, nx.x, nx.y)
+				surface.SetDrawColor(ROUTE)
+				surface.DrawLine(px, py, qx, qy)
+			end
+			local col = (leg == i) and ROUTE_ON or ROUTE
+			draw.RoundedBox(6, px - 6, py - 6, 12, 12, col)
+			draw.SimpleTextOutlined(tostring(i), "DermaDefaultBold", px, py - 13, col, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER, 1, color_black)
+		end
+		if leg > 0 and pts[leg] then
+			local px, py = toPanel(c, hx, hy, w, h, pts[leg].x, pts[leg].y)
+			surface.SetDrawColor(ROUTE_ON)
+			surface.DrawLine(w / 2, h / 2, px, py)
+		end
+		-- the ship: an arrow along its heading
+		local a = math.rad(current:GetAngles().y)
+		local fx, fy = math.cos(a), -math.sin(a)
+		surface.SetDrawColor(140, 220, 255, 255)
+		surface.DrawLine(w / 2 + fx * 10, h / 2 + fy * 10, w / 2 - fx * 6 - fy * 6, h / 2 - fy * 6 + fx * 6)
+		surface.DrawLine(w / 2 + fx * 10, h / 2 + fy * 10, w / 2 - fx * 6 + fy * 6, h / 2 - fy * 6 - fx * 6)
+		draw.SimpleTextOutlined(U.Dist(hx * 2), "DermaDefault", w - 6, h - 6, color_white, TEXT_ALIGN_RIGHT, TEXT_ALIGN_BOTTOM, 1, color_black)
+	end
+	view.OnMousePressed = function(self, code)
+		if not IsValid(current) then return end
+		local w, h = self:GetSize()
+		local mx, my = self:CursorPos()
+		if code == MOUSE_LEFT then
+			if #d.points >= StarCore.MaxRoute then notification.AddLegacy(T("map_full", StarCore.MaxRoute), NOTIFY_ERROR, 4) return end
+			local c, hx, hy = frame0(w, h)
+			d.points[#d.points + 1] = { x = c.x + (mx - w / 2) / (w / 2) * hx, y = c.y - (my - h / 2) / (h / 2) * hy }
+			surface.PlaySound("buttons/lightswitch2.wav")
+		elseif code == MOUSE_RIGHT then
+			d.points[#d.points] = nil
+		end
+	end
+	view.OnMouseWheeled = function(_, delta)
+		d.zoom = math.Clamp(d.zoom * (delta > 0 and 0.8 or 1.25), 500, 60000)
+		return true
+	end
+	-- (the test draws a route and takes a picture)
+	StarCore.MapPanel = { draft = d, view = view }
+	return p
+end
+
 local TABS = {
 	{ id = "helm", text = "tab_helm", icon = "icon16/arrow_up.png", fn = buildHelm },
 	{ id = "jump", text = "tab_jump", icon = "icon16/lightning.png", fn = buildJump, sig = function(st) return marksSig(st.marks) end },
 	{ id = "gates", text = "tab_gates", icon = "icon16/world.png", fn = buildGates, sig = function(st) return gatesSig(st.sg) end, only = function(st) return st.sg ~= nil end },
 	{ id = "radar", text = "tab_radar", icon = "icon16/transmit.png", fn = buildRadar },
+	{ id = "map", text = "tab_map", icon = "icon16/map.png", fn = buildMap },
 	{ id = "power", text = "tab_power", icon = "icon16/lightning_add.png", fn = buildPower, sig = function(st) return powerSig(st.power) end },
 	{ id = "ship", text = "tab_ship", icon = "icon16/wrench.png", fn = buildShip, sig = function(st) return tostring(st.design) end },
 	{ id = "settings", text = "tab_settings", icon = "icon16/cog.png", fn = buildSettings },

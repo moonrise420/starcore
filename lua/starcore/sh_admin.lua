@@ -20,7 +20,7 @@ local GROUPS = {
 		{ "allowTractor", "check" }, { "tractorRange", "slider", 0 }, { "tractorPlayers", "check" },
 		{ "beamRange", "slider", 0 }, { "beamHostile", "check" } } },
 	{ "admin_g_ships", {
-		{ "allowCloak", "check" }, { "allowFleet", "check" }, { "gateTracking", "check" } } },
+		{ "sbox_maxstarcores", "slider", 0 }, { "allowCloak", "check" }, { "allowFleet", "check" }, { "gateTracking", "check" } } },
 }
 
 local function cvOf(key)

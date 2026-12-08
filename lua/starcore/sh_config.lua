@@ -40,9 +40,8 @@ StarCore.CV = {
 	-- and only gates its gate can dial, gates are not on the radar, no jump or flight to a gate; dialling stays
 	gateTracking = CreateConVar("starcore_gate_tracking", "1", FLAGS, "Ships track Stargates: gate list with distances, gates on the radar, jump or fly to a gate (0 = off, dialling stays)", 0, 1),
 }
-if SERVER then
-	CreateConVar("sbox_maxstarcores", "2", { FCVAR_ARCHIVE, FCVAR_NOTIFY }, "Most StarCores per player")
-end
+-- (shared and replicated: the admin page shows and sets it)
+CreateConVar("sbox_maxstarcores", "2", FLAGS, "Most StarCores per player", 0, 50)
 -- AGP: the cleanup type on both sides (was server only: no "StarCores" line in the client's Cleanup menu); its names
 -- Cleanup_starcores / Cleaned_starcores / SBoxLimit_starcores are in resource/localization/*/starcore.properties
 cleanup.Register("starcores")
@@ -83,6 +82,9 @@ if CLIENT then
 	CreateClientConVar("starcore_key_dock", tostring(KEY_N), true, false, "StarCore: key to dock into a bigger ship / undock (0 = none)")
 	-- the pilot's and gunners' aim: auto (the radar target) or the own crosshair
 	CreateClientConVar("starcore_key_aim", tostring(MOUSE_MIDDLE), true, false, "StarCore: key to switch the weapons between auto aim and your crosshair (0 = none)")
+	-- the controls plate in the pilot seat (cl_hud.lua): its key, and whether it is open when you sit down
+	CreateClientConVar("starcore_key_help", tostring(KEY_F1), true, false, "StarCore: key that shows / hides the controls list in the pilot seat (0 = F1)")
+	CreateClientConVar("starcore_keys_open", "0", true, false, "StarCore: 1 = the controls list is open when you sit in a pilot seat", 0, 1)
 	CreateClientConVar("starcore_looking", "0", false, true, "StarCore: set by the look-around key (the helm then ignores the mouse)", 0, 1)
 end
 
@@ -163,6 +165,7 @@ function StarCore.DestructBlast(shipSize, level)
 	return radius, math.min(d.damage, StarCore.CV.selfDestructDamage:GetFloat())
 end
 StarCore.MaxMarks = 8
+StarCore.MaxRoute = 16   -- places in one route of the tactical map
 
 -- core designs: our own core models (Sketchfab, CC BY 4.0 - authors in CREDITS.md and lua/starcore/sh_license.lua),
 -- converted by a build script One spawn menu entry per design; the Ship tab changes a placed core live. This is the only

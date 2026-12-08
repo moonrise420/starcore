@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.0.8
+**New**
+- Tactical map (ship menu, Map tab): the map from above with the ship, marks and radar contacts. Click up to 16 places, then fly the route or patrol it; the ship flies round obstacles, also with nobody in the seat.
+- F1 in the pilot seat lists the ship's keys as they are bound; a small "Controls [F1]" box sits in the corner.
+- Admin page: "Max. StarCores per player".
+
+**Fixed**
+- A ship on autopilot climbed for ever when someone stood on its deck in front of the core.
+
 ## 1.0.7
 **Fixed**
 - A ship copied while it flew came out of a dupe hanging in the air with its core off. Pasted ships (GMod Duplicator, Dupes tab, Workshop dupes, Advanced Duplicator 2, saves) now come in like landed ones and switch on.

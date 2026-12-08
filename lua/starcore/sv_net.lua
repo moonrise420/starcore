@@ -183,6 +183,13 @@ handlers.autopilot = function(core, ply, d)
 	if not ok then StarCore.Notify(ply, why, NOTIFY_ERROR) end
 end
 
+-- the tactical map's route (cl_menu.lua buildMap): points = { {x, y}, ... }, loop = patrol
+handlers.route = function(core, ply, d)
+	if not istable(d.points) or #d.points == 0 then return end
+	local ok, why = StarCore.RouteSet(core, d.points, d.loop == true)
+	if not ok then StarCore.Notify(ply, why, NOTIFY_ERROR) end
+end
+
 -- the tractor aims with the camera the pilot sees (client: cl_hud.lua viewNow); a camera far away from the ship and the
 -- player is not believed (then the player's own eyes)
 local function viewOf(ply, core, d)

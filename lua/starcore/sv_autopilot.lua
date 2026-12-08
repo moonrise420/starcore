@@ -3,6 +3,7 @@
 function StarCore.AutopilotSet(core, target, follow)
 	if target == nil then
 		if core.Autopilot then core.Autopilot = nil; core:SetNWBool("starcore_autopilot", false) end
+		core:SetNWInt("starcore_route_leg", 0)
 		return true
 	end
 	if core.Sleeping or core.TooBig then return false, core.TooBig and "too_big" or "second_core" end
@@ -14,6 +15,38 @@ function StarCore.AutopilotSet(core, target, follow)
 	if core.Helm.frozen then StarCore.SetFrozen(core, false) end
 	core.Autopilot = { pos = isvector(target) and target or nil, ent = IsEntity(target) and target or nil, follow = follow }
 	core:SetNWBool("starcore_autopilot", true)
+	core:SetNWInt("starcore_route_leg", 0)
+	return true
+end
+
+-- A route from the tactical map (cl_menu.lua): places flown one after the other, each with the autopilot's way-ahead
+-- look and its climb over obstacles. loop = a patrol that starts again at the first place until a pilot key or Stop.
+-- It goes on with nobody in the pilot seat. points: { x, y } on the map; each gets a height the ship can fly at there:
+-- its own height now, or higher above the ground below that place.
+function StarCore.RouteSet(core, points, loop)
+	if not istable(points) or #points == 0 then return StarCore.AutopilotSet(core, nil) end
+	local c = StarCore.ShipCenter(core)
+	local half = core.LocalMaxs and (core.LocalMaxs.z - core.LocalMins.z) * 0.5 or 100
+	local route = {}
+	for i = 1, math.min(#points, StarCore.MaxRoute) do
+		local q = points[i]
+		local x, y = istable(q) and tonumber(q.x or q[1]) or nil, istable(q) and tonumber(q.y or q[2]) or nil
+		if isvector(q) then x, y = q.x, q.y end
+		if not (x and y and x == x and y == y and math.abs(x) < 32768 and math.abs(y) < 32768) then return false, "outside_map" end
+		local down = util.TraceLine({ start = Vector(x, y, c.z + 8000), endpos = Vector(x, y, c.z - 40000), mask = MASK_SOLID_BRUSHONLY })
+		if down.StartSolid then down = util.TraceLine({ start = Vector(x, y, c.z), endpos = Vector(x, y, c.z - 40000), mask = MASK_SOLID_BRUSHONLY }) end
+		local z = c.z
+		if down.Hit and not down.StartSolid then z = math.max(z, down.HitPos.z + half + 150) end
+		local at = Vector(x, y, z)
+		if not util.IsInWorld(at) then return false, "outside_map" end
+		route[#route + 1] = at
+	end
+	local ok, why = StarCore.AutopilotSet(core, route[1])
+	if not ok then return ok, why end
+	local ap = core.Autopilot
+	ap.route, ap.leg, ap.loop = route, 1, (loop and #route > 1) or false
+	core:SetNWInt("starcore_route_leg", 1)
+	core:SetNWBool("starcore_route_loop", ap.loop)
 	return true
 end
 
@@ -102,6 +135,13 @@ function StarCore.AutopilotInput(core)
 	end
 	if (dist < nearXY and math.abs(dz) < nearZ) or (ap.stall or 0) > 1 then
 		if not ap.follow then
+			-- on along the route (a patrol starts again at its first place)
+			if ap.route and (ap.leg < #ap.route or ap.loop) then
+				ap.leg = ap.leg % #ap.route + 1
+				ap.pos, ap.safe, ap.safeNear, ap.nextScan, ap.stall = ap.route[ap.leg], nil, nil, 0, 0
+				core:SetNWInt("starcore_route_leg", ap.leg)
+				return inp
+			end
 			StarCore.AutopilotSet(core, nil)
 			StarCore.NotifyShip(core, "autopilot_arrived", NOTIFY_GENERIC)
 			hook.Run("StarCore.Event", core, "autopilot_arrived")
@@ -135,8 +175,12 @@ function StarCore.AutopilotInput(core)
 		local speed = (core.Settings.speed or 800) * inp.fwd
 		local mins, maxs = StarCore.ShipBox(core, core:GetAngles())
 		local dir = Angle(0, shipAng.y, 0):Forward()
+		-- (people and NPCs are no obstacle - someone standing on the deck after leaving the pilot seat made the ship climb
+		-- for ever, like scanAhead's passenger case)
+		local own = {}
+		for _, e in ipairs(core.Parts or {}) do own[e] = true end
 		local tr = util.TraceHull({ start = core:GetPos(), endpos = core:GetPos() + dir * math.max(speed * 1.5, 200), mins = mins * 0.95, maxs = maxs * 0.95,
-			filter = core.Parts, mask = MASK_SOLID })
+			filter = function(e) return not (own[e] or e:IsPlayer() or e:IsNPC()) end, mask = MASK_SOLID })
 		if tr.Hit and not (IsValid(ap.ent) and tr.Entity == ap.ent) then
 			inp.fwd = 0
 			inp.up = 1
