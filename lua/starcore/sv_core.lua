@@ -124,8 +124,18 @@ function StarCore.Scan(core)
 	end
 
 	table.sort(seats, function(a, b) return a:EntIndex() < b:EntIndex() end)
+	-- (where each welded part sits against the core: taken anew by the helm, sv_helm.lua HelmMove - when the parts are other
+	-- ones, test rcland: it was taken anew at every scan, every 2 s; a scan while the ship stood pressed on the ground
+	-- kept the bent shape as its shape, and pulling the parts into it pushed the ship up to 55 units up and away after Ctrl
+	-- was let go.)
+	local same = core.PhysParts ~= nil and #core.PhysParts == #phys
+	if same then
+		local was = {}
+		for _, e in ipairs(core.PhysParts) do was[e] = true end
+		for _, e in ipairs(phys) do if not was[e] then same = false break end end
+	end
 	core.Parts, core.PhysParts, core.Seats = parts, phys, seats
-	core.PartRest = nil   -- (where each welded part sits against the core: taken anew by the helm, sv_helm.lua)
+	if not same then core.PartRest = nil end
 	if not (IsValid(core.PilotSeat) and table.HasValue(seats, core.PilotSeat)) then
 		-- auto: the first placed seat that has no other role flies the ship (until the tool picks another one)
 		core.PilotSeat = nil
@@ -152,6 +162,12 @@ function StarCore.Scan(core)
 		local p = e:GetPhysicsObject()
 		if IsValid(p) then mass = mass + p:GetMass() end
 	end
+	-- (test screbuild: a part turned on a hovering ship made its box taller; the box's middle, where the helm holds the height,
+	-- went up 4 units and the helm lowered the whole ship by as much. The height it holds moves with the middle.)
+	local hm = core.Helm
+	if hm and hm.targetZ and core.LocalMins and core.LocalMaxs and mins.x <= maxs.x then
+		hm.targetZ = hm.targetZ + core:LocalToWorld((mins + maxs) * 0.5).z - core:LocalToWorld((core.LocalMins + core.LocalMaxs) * 0.5).z
+	end
 	core.LocalMins, core.LocalMaxs, core.Mass = mins, maxs, mass
 	core:SetNWVector("starcore_size", maxs - mins)
 	core:SetNWVector("starcore_lmins", mins)
@@ -174,6 +190,31 @@ function StarCore.Scan(core)
 	StarCore.SyncNW(core)
 	if StarCore.DockAddCarried then StarCore.DockAddCarried(core) end
 end
+
+-- A weld or other constraint made or taken away on a part of a ship - a player rebuilding it while it hovers (a part moved
+-- with the physgun or a tool and welded again, turned, unwelded): the ship's shape is taken anew at once
+-- (core.PartRest, sv_helm.lua HelmMove). Kept as it was, the helm pulled the part back to where it had been and bent the
+-- ship; the scan every 2 s no longer takes it anew when the parts are the same ones.
+local function shapeChanged(c)
+	for _, k in ipairs({ "Ent1", "Ent2" }) do
+		local e = c[k]
+		if IsValid(e) then
+			local core = e:GetClass() == "starcore" and e or (StarCore.PartCore and StarCore.PartCore[e])
+			if IsValid(core) then core.PartRest = nil end
+		end
+	end
+end
+local function isConstraint(c)
+	local cls = c:GetClass()
+	return cls:sub(1, 5) == "phys_" or cls == "logic_collision_pair"
+end
+hook.Add("OnEntityCreated", "StarCore.ShapeChange", function(c)
+	if not (IsValid(c) and isConstraint(c)) then return end
+	timer.Simple(0, function() if IsValid(c) then shapeChanged(c) end end)   -- (its Ent1 / Ent2 are set after it is made)
+end)
+hook.Add("EntityRemoved", "StarCore.ShapeChange", function(c)
+	if IsValid(c) and isConstraint(c) then shapeChanged(c) end
+end)
 
 -- world-aligned box (relative to a point) that surely contains the ship when the core sits at pos/ang
 function StarCore.ShipBox(core, ang)

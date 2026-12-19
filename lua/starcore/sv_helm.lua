@@ -146,6 +146,7 @@ function StarCore.HelmSetOn(core, on)
 	if on then
 		StarCore.Scan(core)
 		StarCore.HelmRelock(core)
+		core.PartRest = nil   -- (the ship's shape: taken anew when the helm next moves it, HelmMove)
 	end
 	for _, e in ipairs(core.PhysParts or {}) do
 		local p = IsValid(e) and e:GetPhysicsObject()
@@ -422,6 +423,12 @@ function StarCore.HelmThink(core)
 	-- velocity at the ship centre: remove the part that comes from turning (big ships turn fast at the edges)
 	local wPrev = (h.angvel or Vector(0, 0, 0)) * (math.pi / 180)
 	local meas = cp:GetVelocity() - wPrev:Cross(cp:LocalToWorld(cp:GetMassCenter()) - pivot)
+	-- (test rcland: set down with Ctrl, the helm went on pushing the ship down at the full climb speed into the ground that
+	-- held it. The parts bent on their welds, the ship slid and turned on the spot, and the ground pushing back counted as a
+	-- hit below that bounced it. Held back on its way down, the ship goes on from the speed it really has: it presses only
+	-- as much as it speeds up in a tick, and the ground never bounces it.)
+	local heldDown = h.vel.z < -0.5 and meas.z > h.vel.z * 0.5
+	if heldDown and h.vel.z < -20 then h.vel = Vector(h.vel.x, h.vel.y, math.min(meas.z, 0)) end
 	if (meas - h.vel):Length() > 300 and (h.rideTill or 0) < CurTime() then
 		-- (the author's play test: a ship that flew into a wall or the map's edge bounced off "like a ping-pong ball",
 		-- faster each time. The speed after the hit was taken as the ship's new speed, and a hit that pushed the ship
@@ -446,6 +453,9 @@ function StarCore.HelmThink(core)
 		h.targetZ = nil
 	else
 		if not h.targetZ then h.targetZ = pivot.z + h.vel.z * 0.25 end -- stop softly where the climb ends
+		-- (rcland: Ctrl let go on the ground, the height where the descent would have ended lay a few units under it, and the
+		-- helm went on pressing the ship into the ground for good. Held back below, it holds the height it is at.)
+		if heldDown and h.targetZ < pivot.z then h.targetZ = pivot.z end
 		-- (test rcpilot: landed with Ctrl, the height where the descent would have ended lay under the ground - the helm pressed
 		-- the ship into it for good, 95 units a second: it ground and spun on the spot. A height it is held off for half a
 		-- second is taken as reached.)
@@ -579,18 +589,26 @@ function StarCore.HelmMove(core, h, s, active, dt)
 	end
 	-- (the shape, not the core's place: the deck on the ground stops while the core, welded on it, sinks a few units with the rest -
 	-- each part goes back by its own way off less the way off of all of them, the core counted as 0)
+	-- (test rcland: weighed by mass. The same pull on a heavy deck and on light walls pushed the whole ship: a prop ship
+	-- set down on the ground or on a bump wandered off at up to 50 units a second while its parts sprang back. Weighed,
+	-- the pulls cancel out: the parts go back into the ship's shape, the ship as a whole stays where it is.)
 	local offs, sum, n = {}, Vector(0, 0, 0), 1
+	local cpo = core:GetPhysicsObject()
+	local mass = IsValid(cpo) and cpo:GetMass() or 1
 	if dt > 0 and h.angvel:LengthSqr() < 10 * 10 then
 		for e, lp in pairs(rest) do
 			if IsValid(e) then
 				local off = core:LocalToWorld(lp) - e:GetPos()
+				local p = e:GetPhysicsObject()
+				local m = IsValid(p) and p:GetMass() or 1
 				offs[e] = off
-				sum:Add(off)
+				sum:Add(off * m)
+				mass = mass + m
 				n = n + 1
 			end
 		end
 	end
-	local mean = sum / n
+	local mean = sum / mass
 	for _, e in ipairs(core.PhysParts) do
 		local p = IsValid(e) and e:GetPhysicsObject()
 		if IsValid(p) and not (skip and skip[e]) then

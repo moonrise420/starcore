@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.0.9
+**New**
+- Ship weapons can name their own barrel and shot speed (StarCoreBarrel, StarCoreShotSpeed); guided weapons (StarCoreGuided) skip the line-of-sight checks. The pilot, gunners and fire control use SpaceGrid's new guns, missiles and torpedoes.
+
+**Changed**
+- A destroyed ship whose hull is one body (SpaceGrid ships) falls and lies where it lands instead of being flung and spun.
+- SpaceGrid's weapons keep their balance on hulls when Ascension Gates is not installed.
+
+**Fixed**
+- A prop ship set down with Ctrl no longer slides, turns or rises once it is on the ground.
+- Rebuilding a hovering ship (moving, turning or rewelding a part while the core is on) no longer drags the whole ship.
+- The unseen seats of a destroyed SpaceGrid ship stay with the wreck instead of falling out of the world.
+
 ## 1.0.8
 **New**
 - Tactical map (ship menu, Map tab): the map from above with the ship, marks and radar contacts. Click up to 16 places, then fly the route or patrol it; the ship flies round obstacles, also with nobody in the seat.

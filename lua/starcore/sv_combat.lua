@@ -13,6 +13,7 @@ local SPEED = { sg_turret_ = 14000, staff_stationary = 3000, hatak_staff_cannon 
 	vanir_plasma_cannon = 4000, stationary_railgun = 30000, gmod_wire_turret = 50000,
 	asgard_beam = 1e9, ori_beam_cannon = 1e9 }   -- (beams: no flight time, aimed straight at the target)
 local function projectileSpeed(w)
+	if w.StarCoreShotSpeed then local v = w:StarCoreShotSpeed() if v then return v end end   -- (SpaceGrid's own guns)
 	local c = w:GetClass()
 	for prefix, v in pairs(SPEED) do if c:sub(1, #prefix) == prefix then return v end end
 	return 6000
@@ -246,6 +247,7 @@ end
 local BACKWARD = { sg_turret_destmed = true, sg_turret_destmain = true }   -- (their barrels look along -forward)
 local MUZZLE = { "Fire", "FIRE", "Fire1", "FireTop" }
 local function barrelOf(w)
+	if w.StarCoreBarrel then return w:StarCoreBarrel() end   -- (a gun that says itself: SpaceGrid's own guns)
 	local b = IsValid(w.Cann) and w.Cann or IsValid(w.Cann1) and w.Cann1 or nil
 	if not b then return nil end
 	local dir = b:GetForward()
@@ -270,6 +272,7 @@ local function ownShield(core, e)
 end
 
 local function lineOfSight(core, w, target, aim)
+	if w.StarCoreGuided then return true end   -- (guided shots - missiles - curve round the own ship)
 	local _, muzzle, bdir = barrelOf(w)
 	local start
 	if muzzle then
@@ -326,6 +329,7 @@ StarCore.StopWeapons = stopWeapons
 --
 local NEAR = 0.9   -- (sg_turret_base AimDirFrom: dot > 0.9 = the shot goes from the muzzle to the aim point)
 local function ownShipInWay(core, w, p)
+	if w.StarCoreGuided then return false end
 	local _, muzzle, bdir = barrelOf(w)
 	local start, dir, len
 	if muzzle then

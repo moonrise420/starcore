@@ -176,6 +176,10 @@ function StarCore.Destroy(core)
 					util.Effect("Explosion", fx)
 				end
 				if mode == 2 then e:Remove() return end
+				-- an unseen helper that rides on its parent - a SpaceGrid ship's seats and shield generator: not solid,
+				-- parented - stays with it. Let go, it fell through the world for ever ("Crazy origin ... Removing!" after every
+				-- SpaceGrid wreck in the tests)
+				if IsValid(e:GetParent()) and not e:IsSolid() then return end
 				constraint.RemoveAll(e)
 				e:SetParent(nil)
 				local p = e:GetPhysicsObject()
@@ -183,8 +187,13 @@ function StarCore.Destroy(core)
 					p:EnableMotion(true)
 					p:EnableGravity(true)
 					p:Wake()
-					p:ApplyForceCenter((e:WorldSpaceCenter() - c):GetNormalized() * p:GetMass() * math.Rand(150, 450) + Vector(0, 0, p:GetMass() * 120))
-					p:AddAngleVelocity(VectorRand() * 200)
+					-- a body that is the whole ship (SpaceGrid's keel and hull say so: StarCoreWreckDrop) falls as it is: thrown
+					-- out and spun like a loose part, the one-body ship was flung 270-460 units, landed tumbling and lay on its side
+					-- or its back
+					if not e.StarCoreWreckDrop then
+						p:ApplyForceCenter((e:WorldSpaceCenter() - c):GetNormalized() * p:GetMass() * math.Rand(150, 450) + Vector(0, 0, p:GetMass() * 120))
+						p:AddAngleVelocity(VectorRand() * 200)
+					end
 				end
 				if math.random() < 0.3 then e:Ignite(math.Rand(8, 20)) end
 				e:SetColor(Color(90, 80, 70, e:GetColor().a))
@@ -208,8 +217,10 @@ hook.Add("EntityTakeDamage", "StarCore.Hull", function(ent, dmg)
 	if IsValid(att) and StarCore.PartCore[att] == core then return end -- own guns / own parts bumping
 	if dmg:IsDamageType(DMG_CRUSH) and dmg:GetDamage() < 50 then return end -- small knocks while flying
 	-- Ascension Gates' weapon balance: "Series power" ranks the weapons against ship hulls as in the series, hand weapons
-	-- 5 %; "AGP sandbox" keeps each weapon's own damage (agp_weapon_balance, stargate/server/ship_weapons.lua)
-	local f = StarGate and StarGate.HullFactor and StarGate.HullFactor(dmg) or 1
+	-- 5 %; "AGP sandbox" keeps each weapon's own damage (agp_weapon_balance, stargate/server/ship_weapons.lua) (without
+	-- Ascension Gates: SpaceGrid's own weapons keep their tiers by SpaceGrid's switch, spacegrid_weapons_balance)
+	local f = StarGate and StarGate.HullFactor and StarGate.HullFactor(dmg)
+		or (SpaceGrid and SpaceGrid.Weapons and SpaceGrid.Weapons.HullFactor and SpaceGrid.Weapons.HullFactor(dmg)) or 1
 	StarCore.HullDamage(core, dmg:GetDamage() * f)
 end)
 
