@@ -7,8 +7,8 @@ local function approach(cur, target, step)
 	return math.max(cur - step, target)
 end
 
--- How heavy a ship feels: 1 up to about 2000 units across, up to 3 for a very big one. A heavy ship tilts less far and
--- more slowly, and starts and stops its turns and climbs more softly.
+-- How heavy a ship feels: 1 up to about 2000 units across, up to 3 for a very big one. A heavy ship tilts less far
+-- and more slowly, and starts and stops its turns and climbs more softly.
 --
 local function heft(core)
 	local sz = core:GetNWVector("starcore_size")
@@ -51,10 +51,24 @@ local function setFrozen(core, frozen)
 			if not frozen then p:Wake() end
 		end
 	end
-	core.Helm.frozen = frozen
+	local h = core.Helm
+	h.frozen = frozen
+	-- (parked = at rest: a speed or turn left over from the way down is no steering, and none to go on with later)
+	if frozen then
+		h.vel, h.angvel = Vector(0, 0, 0), Vector(0, 0, 0)
+		h.velRamp, h.velOut, h.angRamp, h.angOut = nil, nil, nil, nil
+		h.mouseOff, h.freeOff = nil, nil
+	end
 	core:SetNWBool("starcore_frozen", frozen)
 end
 StarCore.SetFrozen = setFrozen
+
+-- The mouse gives a point the nose turns to, and what the ship turned is taken off it. While the autopilot flies or the
+-- ship is parked only the mouse itself may move that point: a turn of the autopilot or a bump on the ground counted as
+-- the pilot steering, so a landing on uneven ground was called off and a parked ship woke up again.
+local function mouseRests(core)
+	return core.Autopilot ~= nil or core.Helm.frozen == true
+end
 
 -- the ship's level frame (pitch/roll 0) stored relative to the core, so the core can be welded at any angle
 -- which way is the ship's front
@@ -82,8 +96,8 @@ end
 -- The ship's level frame, from the ship itself and not from how it hangs right now (after free flight the ship stayed
 -- "90 degrees tilted to its right, i cant bring it to normal", and W flew it sideways). It was taken as "the world's
 -- level at the front's heading" each time someone sat down: sitting down in a tilted ship made the tilt its new
--- level. Now: the pilot seat's up is the ship's up (seats stand on the deck); a seat within 2 degrees of upright counts as
--- upright (the old way). No pilot seat: the frame it had, else the world's level.
+-- level. Now: the pilot seat's up is the ship's up (seats stand on the deck); a seat within 2 degrees of upright counts
+-- as upright (the old way). No pilot seat: the frame it had, else the world's level.
 local function shipFrame(core)
 	local seat = core.PilotSeat
 	local up
@@ -219,7 +233,8 @@ local function readMouse(core, ply, inp)
 	local sens = math.Clamp(ply:GetInfoNum("starcore_mouse_sens", 1), 0.2, 3)
 	local soft, s = softness(core), core.Settings or Defaults
 	-- left / right: what is left to turn (what the ship turned since is done), and the fastest turn that still stops there
-	h.mouseOff = math.Clamp((h.mouseOff or 0) - (h.angvel or vector_origin).z * dt - dx * DEG_COUNT * sens, -90, 90)
+	if mouseRests(core) then h.mouseOff = -dx * DEG_COUNT * sens
+	else h.mouseOff = math.Clamp((h.mouseOff or 0) - (h.angvel or vector_origin).z * dt - dx * DEG_COUNT * sens, -90, 90) end
 	local acc, lag = Lerp(soft, 360, 90) * 0.8, soft / 6
 	local a, rate = math.abs(h.mouseOff), 0
 	if a >= 0.05 then
@@ -247,16 +262,17 @@ local function readMouseFree(core, ply, inp)
 	ply.StarCoreMouseX, ply.StarCoreMouseY = 0, 0
 	local sens = math.Clamp(ply:GetInfoNum("starcore_mouse_sens", 1), 0.2, 3)
 	-- The nose follows the mouse (free flight is "not really locked to the mouse ... i slowly lean forward ... and
-	-- its not smoothly linked to my mouse feeling ... there is a tipping point were its keeping to much"). The mouse was
-	-- a stick: it gave a turn speed that ran out slowly after the mouse stopped, so the nose went on past where the mouse
-	-- had stopped. Now the mouse moves a point the nose goes to (as far as the mouse moved, like the game's own view,
-	-- about 0.022 degrees a count), and the ship turns there and stops there: quick while far, slower near it, never
-	-- past it. Mouse down = nose down, as in level flight.
+	-- its not smoothly linked to my mouse feeling ... there is a tipping point were its keeping to much"). The mouse
+	-- was a stick: it gave a turn speed that ran out slowly after the mouse stopped, so the nose went on past where the
+	-- mouse had stopped. Now the mouse moves a point the nose goes to (as far as the mouse moved, like the game's own
+	-- view, about 0.022 degrees a count), and the ship turns there and stops there: quick while far, slower near it,
+	-- never past it. Mouse down = nose down, as in level flight.
 	local o = h.freeOff or { y = 0, p = 0 }
 	h.freeOff = o
 	local sa = core:LocalToWorldAngles(h.refAng or Angle())
 	local w = h.angvel or vector_origin
 	local k = 0.022 * sens * 2
+	if mouseRests(core) then o.y, o.p, w = 0, 0, vector_origin end
 	o.y = math.Clamp(o.y - w:Dot(sa:Up()) * dt - dx * k, -90, 90)   -- (what the ship turned since: done)
 	o.p = math.Clamp(o.p - w:Dot(sa:Right()) * dt - dy * k, -90, 90)
 	local s = core.Settings or Defaults
@@ -367,6 +383,43 @@ hook.Add("StarGate.Teleport", "StarCore.HelmRide", function(e, _, attached)
 	if h and h.on then h.ride = { ang = core:GetAngles(), vel = Vector(h.vel or vector_origin) } end
 end)
 
+-- Set down on a slope the ship cannot get level: the helm went on tipping it against the ground, and it crept along for as
+-- long as it stood there (1.7 units a second). Wanting to tip for a second and yet lying as before = it stands there: it
+-- stays as it lies until someone steers, something moves it or the ground under it is gone. (Judged by its place and its
+-- tilt a second ago, not by the speed of the moment: on the ground that jitters.)
+local function groundUnder(core)
+	local mins, maxs = StarCore.ShipBox(core, core:GetAngles())
+	local own = {}
+	for _, e in ipairs(core.Parts or {}) do own[e] = true end
+	for _, e in ipairs(core.PhysParts or {}) do own[e] = true end
+	local at = core:GetPos()
+	local tr = util.TraceHull({ start = at, endpos = at - Vector(0, 0, 40), mins = mins, maxs = maxs, mask = MASK_SOLID,
+		filter = function(e) return not (own[e] or e:IsPlayer() or e:IsNPC()) end })
+	return tr.Hit or tr.StartSolid
+end
+local function groundHolds(core, h, active, level, shipUp, pivot)
+	if active or core.Autopilot then h.lies, h.liesAt = nil, nil return false end
+	local at = h.liesAt
+	local moved = at and at.pos:Distance(pivot) or 0
+	local tipped = at and math.deg(math.acos(math.Clamp(at.up:Dot(shipUp), -1, 1))) or 0
+	if h.lies then
+		if tipped > 4 or moved > 25 then h.lies, h.liesAt = nil, nil return false end
+		if CurTime() > h.lies then
+			h.lies = CurTime() + 0.5
+			if not groundUnder(core) then h.lies, h.liesAt = nil, nil return false end
+		end
+		return true
+	end
+	if level:Length() < 3 then h.liesAt = nil return false end
+	if not at then h.liesAt = { pos = pivot, up = shipUp, t = CurTime() } return false end
+	if CurTime() - at.t < 1 then return false end
+	h.liesAt = { pos = pivot, up = shipUp, t = CurTime() }
+	-- (free in the air it would have come at least two degrees nearer to level in that second)
+	if tipped > 1.5 or moved > 8 or not groundUnder(core) then return false end
+	h.lies, h.targetZ = CurTime() + 0.5, pivot.z
+	return true
+end
+
 function StarCore.HelmThink(core)
 	local h = core.Helm
 	if not h or not h.on or core.Sleeping or core.TooBig or core.DockedTo or not core.LocalMins then return end
@@ -423,17 +476,17 @@ function StarCore.HelmThink(core)
 	-- velocity at the ship centre: remove the part that comes from turning (big ships turn fast at the edges)
 	local wPrev = (h.angvel or Vector(0, 0, 0)) * (math.pi / 180)
 	local meas = cp:GetVelocity() - wPrev:Cross(cp:LocalToWorld(cp:GetMassCenter()) - pivot)
-	-- (test rcland: set down with Ctrl, the helm went on pushing the ship down at the full climb speed into the ground that
-	-- held it. The parts bent on their welds, the ship slid and turned on the spot, and the ground pushing back counted as a
-	-- hit below that bounced it. Held back on its way down, the ship goes on from the speed it really has: it presses only
-	-- as much as it speeds up in a tick, and the ground never bounces it.)
+	-- (set down with Ctrl, the helm went on pushing the ship down at the full climb speed into the ground that held it. The
+	-- parts bent on their welds, the ship slid and turned on the spot, and the ground pushing back counted as a hit below
+	-- that bounced it. Held back on its way down, the ship goes on from the speed it really has: it presses only as
+	-- much as it speeds up in a tick, and the ground never bounces it.)
 	local heldDown = h.vel.z < -0.5 and meas.z > h.vel.z * 0.5
 	if heldDown and h.vel.z < -20 then h.vel = Vector(h.vel.x, h.vel.y, math.min(meas.z, 0)) end
 	if (meas - h.vel):Length() > 300 and (h.rideTill or 0) < CurTime() then
-		-- (the author's play test: a ship that flew into a wall or the map's edge bounced off "like a ping-pong ball",
-		-- faster each time. The speed after the hit was taken as the ship's new speed, and a hit that pushed the ship
-		-- out of the wall at more than its own speed made it faster.) A hit never makes the ship faster: it goes on the
-		-- way the hit sent it, at half the speed it had at most.
+		--
+		--
+		--
+		--
 		local ms, hs = meas:Length(), h.vel:Length()
 		if ms > hs * 0.5 then meas = meas * (hs * 0.5 / math.max(ms, 0.001)) end
 		h.vel = meas
@@ -441,6 +494,8 @@ function StarCore.HelmThink(core)
 	h.measSpeed = meas:Length()   -- (what the HUD shows: the ship's real speed, also when something holds it back)
 	local maxSpeed = StarCore.CV.maxSpeed:GetFloat()
 	local speed = math.min(s.speed * (inp.boost and s.boost or 1), maxSpeed)
+	-- (another addon may hold a ship slower - SpaceGrid when its engines set the speed; nil = no change)
+	speed = math.min(speed, hook.Run("StarCore.SpeedLimit", core, speed) or speed)
 	local want = fwd * speed * inp.fwd + Angle(0, shipAng.y, 0):Right() * speed * 0.6 * (inp.strafe or 0)
 	local climb = math.min(s.climb, maxSpeed)
 	-- (classic: from 2 degrees on, as in the first release; 1:1 from 0.3 on - its nose stays, so at 2 it would bob)
@@ -456,8 +511,8 @@ function StarCore.HelmThink(core)
 		-- (rcland: Ctrl let go on the ground, the height where the descent would have ended lay a few units under it, and the
 		-- helm went on pressing the ship into the ground for good. Held back below, it holds the height it is at.)
 		if heldDown and h.targetZ < pivot.z then h.targetZ = pivot.z end
-		-- (test rcpilot: landed with Ctrl, the height where the descent would have ended lay under the ground - the helm pressed
-		-- the ship into it for good, 95 units a second: it ground and spun on the spot. A height it is held off for half a
+		-- (landed with Ctrl, the height where the descent would have ended lay under the ground - the helm pressed the
+		-- ship into it for good, 95 units a second: it ground and spun on the spot. A height it is held off for half a
 		-- second is taken as reached.)
 		if math.abs(h.targetZ - pivot.z) > 4 and math.abs(meas.z) < 10 then
 			h.zStuck = (h.zStuck or 0) + dt
@@ -480,9 +535,9 @@ function StarCore.HelmThink(core)
 	elseif not h.holdYaw then
 		if math.abs((h.angvel or vector_origin).z) < 2 then h.holdYaw = shipAng.y end
 	else
-		-- (test rcpilot: a landing that knocked the nose a few degrees round, with the ground holding it there - the helm
-		-- turned at full rate against the ground for good: the landed ship ground on the spot and shoved its welded parts 4
-		-- units off. A heading it cannot get back to within 0.75 s is taken as the new one.)
+		-- (a landing that knocked the nose a few degrees round, with the ground holding it there - the helm turned at
+		-- full rate against the ground for good: the landed ship ground on the spot and shoved its welded parts 4 units
+		-- off. A heading it cannot get back to within 0.75 s is taken as the new one.)
 		local off = math.abs(math.NormalizeAngle(h.holdYaw - shipAng.y))
 		if off > 3 then
 			local now = CurTime()
@@ -510,6 +565,7 @@ function StarCore.HelmThink(core)
 	end
 	local wantW = Vector(level.x, level.y, yawRate + level.z)
 	h.angvel = h.angvel or Vector(0, 0, 0)
+	if groundHolds(core, h, active, level, up, pivot) then wantW = Vector(0, 0, 0) end
 	local step = 90 * dt
 	h.angvel = ease(h, "ang", h.angvel, wantW, inp.mouse and Vector(Lerp(soft, 600, 180 / hf) * dt, Lerp(soft, 600, 180 / hf) * dt, Lerp(soft, 360, 90) * dt)
 		or Vector(step * 2 / hf, step * 2 / hf, step), dt, soft)
@@ -529,6 +585,8 @@ function StarCore.HelmFree(core, h, s, inp, shipAng, pivot, cp, dt)
 	h.measSpeed = meas:Length()
 	local maxSpeed = StarCore.CV.maxSpeed:GetFloat()
 	local speed = math.min(s.speed * (inp.boost and s.boost or 1), maxSpeed)
+	-- (another addon may hold a ship slower - SpaceGrid when its engines set the speed; nil = no change)
+	speed = math.min(speed, hook.Run("StarCore.SpeedLimit", core, speed) or speed)
 	local F, R, U = shipAng:Forward(), shipAng:Right(), shipAng:Up()
 	h.targetZ, h.holdYaw, h.bank, h.turnHeld = nil, nil, 0, 0
 	-- the speed turns with the ship: kept as forward / right / up of the ship, so after a turn the ship flies where its
@@ -556,10 +614,10 @@ function StarCore.HelmMove(core, h, s, active, dt)
 	local pivot = core:LocalToWorld((core.LocalMins + core.LocalMaxs) * 0.5)
 	local wRad = h.angvel * (math.pi / 180)
 
-	-- move every part like one rigid body. The parts of ships docked in this one are left to StarCore.DockThink, run
-	-- right after for each of them: it keeps them on their place (this loop also set them, without making up their
-	-- small way off; when this core thought after the docked one, the docked ship slid off in a turn and was put back
-	-- hard - it shook in 3 of 6 test runs)
+	--
+	--
+	--
+	--
 	local docked = core:GetNWInt("starcore_docked_ships", 0) > 0 and StarCore.DockedShips and StarCore.DockedShips(core)
 	local skip
 	if docked and #docked > 0 then
@@ -576,7 +634,9 @@ function StarCore.HelmMove(core, h, s, active, dt)
 		rest = {}
 		for _, e in ipairs(core.PhysParts) do
 			-- (only a ship of welded props whose core is welded in, not parented: a SpaceGrid keel is moved by its own code)
-			local ok, welds = IsValid(e) and e ~= core and not IsValid(core:GetParent()), 0
+			-- (that keel is held at its place by SpaceGrid: taken here while the core stood off it for a moment - let go from
+			-- a dock, built on in flight -, it was pulled to that wrong place for good and the ship slid away)
+			local ok, welds = IsValid(e) and e ~= core and not e.SpaceGridKeel and not IsValid(core:GetParent()), 0
 			if ok then
 				for _, c in pairs(constraint.GetTable(e) or {}) do
 					if c.Type == "Weld" then welds = welds + 1 elseif c.Type ~= "NoCollide" then ok = false break end
@@ -589,9 +649,9 @@ function StarCore.HelmMove(core, h, s, active, dt)
 	end
 	-- (the shape, not the core's place: the deck on the ground stops while the core, welded on it, sinks a few units with the rest -
 	-- each part goes back by its own way off less the way off of all of them, the core counted as 0)
-	-- (test rcland: weighed by mass. The same pull on a heavy deck and on light walls pushed the whole ship: a prop ship
-	-- set down on the ground or on a bump wandered off at up to 50 units a second while its parts sprang back. Weighed,
-	-- the pulls cancel out: the parts go back into the ship's shape, the ship as a whole stays where it is.)
+	-- (weighed by mass. The same pull on a heavy deck and on light walls pushed the whole ship: a prop ship set down on
+	-- the ground or on a bump wandered off at up to 50 units a second while its parts sprang back. Weighed, the pulls
+	-- cancel out: the parts go back into the ship's shape, the ship as a whole stays where it is.)
 	local offs, sum, n = {}, Vector(0, 0, 0), 1
 	local cpo = core:GetPhysicsObject()
 	local mass = IsValid(cpo) and cpo:GetMass() or 1

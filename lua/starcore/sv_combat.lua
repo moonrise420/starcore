@@ -40,11 +40,11 @@ local function isFriend(a, b)
 	return false
 end
 
--- the input that fires a weapon: "Fire" - or "Launch" on the drone launchers (AGP's drone_launcher and
--- launcher_drones,: the author wants every AGP weapon usable by the pilot and the gunners) AGP pieces
--- that are no ship's guns although they have a Fire input: a ship does not fire them, welded on or not (Asgard
--- beam, Ha'tak staff cannon, drone launcher, Ori beam cannon, the Destiny main weapon and turrets, ship rail gun, ion
--- cannon, Vanir and Wraith plasma cannons)
+--
+--
+--
+--
+--
 local NOT_SHIP_WEAPON = { ag_3 = true, asuran_gate_weapon = true, gate_overloader = true, minidrone_platform = true,
 	ori_satellite = true, staff_stationary = true, stationary_railgun = true }
 StarCore.NotShipWeapon = NOT_SHIP_WEAPON
@@ -206,8 +206,8 @@ hook.Add("EntityTakeDamage", "StarCore.Hostiles", function(ent, dmg)
 	if not own then core.Hostiles[src] = now + 120 end
 	if IsValid(otherCore) then core.Hostiles[otherCore] = now + 120 end
 	-- "Ship under attack!": the ship's voice on board, at most once in starcore_attack_notice seconds per ship (far too
-	-- often - it was once per attacker, and a shot without an owner counted as a new attacker each time). (No notice with the
-	-- red cross any more:.)
+	-- often - it was once per attacker, and a shot without an owner counted as a new attacker each time). (No notice with
+	-- the red cross any more:.)
 	local every = StarCore.CV.attackNotice:GetFloat()
 	if every > 0 and now >= (core.NextAttackNote or 0) then
 		core.NextAttackNote = now + every
@@ -233,17 +233,17 @@ StarCore.AimPoint = aimPoint
 local function weaponParts(w)
 	local list = { w }
 	for _, k in ipairs({ "Cann", "Turn", "Stand", "Cann1", "Cann2", "Cann3", "Cann4" }) do if IsValid(w[k]) then list[#list + 1] = w[k] end end   -- (Cann1-4: the Destiny turrets' barrels)
-	for _, c in ipairs(w:GetChildren()) do list[#list + 1] = c end
+	for _, c in pairs(w:GetChildren()) do list[#list + 1] = c end
 	return list
 end
 
--- clear shot? Our OWN ship in the way counts as blocked (in-game test: a turret shot into the ship's
--- other turret), so the trace starts just outside the weapon and ignores only the weapon's own parts A
--- turret's barrel (a ship's weapons never fire into their own ship): AGP turrets fire every tick while Fire is 1,
--- also while they still turn; their shot goes from the muzzle to the aim point only when the barrel points within
--- about 25 degrees of it (sg_turret_base AimDirFrom), else straight along the barrel - which can be into the own ship.
--- So a turret gets Fire only when its barrel points at the aim, and the clear line is checked from its muzzle.
--- Returns barrel, muzzle position, barrel direction - or nil for a weapon without a barrel.
+--
+--
+--
+--
+--
+--
+--
 local BACKWARD = { sg_turret_destmed = true, sg_turret_destmain = true }   -- (their barrels look along -forward)
 local MUZZLE = { "Fire", "FIRE", "Fire1", "FireTop" }
 local function barrelOf(w)
@@ -320,11 +320,11 @@ StarCore.StopWeapons = stopWeapons
 
 -- Aiming by hand. A pilot or gunner whose own game is on crosshair aim (cl_hud.lua, key starcore_key_aim; gunners
 -- start on it) sends the point under the crosshair 10 times a second. Holding fire, every weapon of the ship
--- goes for that point - no radar target needed. Turrets turn to it and fire at once, also while still turning - their
--- shots leave along the barrel until it is on the point. But never while the shot's real way goes into the own ship
--- (it just does not shoot when the barrel looks at the hull): checked along the barrel, or to the point once the
--- barrel is near enough for AGP's turrets to send the shot there (within about 25 degrees). (AGP's shots that touch
--- their own ship anyway fly through it without harm - the safety net, not the rule.)
+-- goes for that point - no radar target needed. Turrets turn to it and fire at once, also while still turning -
+-- their shots leave along the barrel until it is on the point. But never while the shot's real way goes into the
+-- own ship (it just does not shoot when the barrel looks at the hull): checked along the barrel, or to the point
+-- once the barrel is near enough for AGP's turrets to send the shot there (within about 25 degrees). (AGP's shots
+-- that touch their own ship anyway fly through it without harm - the safety net, not the rule.)
 --
 --
 local NEAR = 0.9   -- (sg_turret_base AimDirFrom: dot > 0.9 = the shot goes from the muzzle to the aim point)
@@ -351,11 +351,11 @@ local function ownShipInWay(core, w, p)
 	return tr.Hit and IsValid(tr.Entity) and StarCore.PartCore[tr.Entity] == core
 end
 StarCore.OwnShipInWay = ownShipInWay
--- The crosshair's point. The player's game sends where its view is and where it looks (cl_hud.lua); the line is traced
--- here, where every part of the ship is known (StarCore.PartCore): it goes through the own ship - hull, turrets and
--- their parts, welded things, the shield bubble, the own shots - to the first thing that is not the ship. (The
--- game's trace only left out the seat and the seat's ship entity: the point landed on the own turrets or hull, the guns
--- held fire, drones flew into the own ship.)
+-- The crosshair's point. The player's game sends where its view is and where it looks (cl_hud.lua); the line is
+-- traced here, where every part of the ship is known (StarCore.PartCore): it goes through the own ship - hull, turrets
+-- and their parts, welded things, the shield bubble, the own shots - to the first thing that is not the ship.
+-- (The game's trace only left out the seat and the seat's ship entity: the point landed on the own turrets or hull,
+-- the guns held fire, drones flew into the own ship.)
 --
 local AIM_REACH = 60000
 util.AddNetworkString("starcore_aim")

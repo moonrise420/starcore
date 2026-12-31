@@ -177,10 +177,10 @@ function ENT:OnRemove()
 end
 
 -- AGP: what a core only has while it runs. The duplicator copies the whole entity table into the copy (and merges it
--- into the pasted core), so a pasted ship came with the original's: it hovered / jumped like it, took the original's
--- tool-added parts (ExtraParts) into its own ship, thought itself cloaked, kept the original's enemies, target and
--- part lists, and its Wire outputs still drove what the original was wired to. A copy leaves these out; a pasted
--- core (also from AdvDupe2 or an older dupe that still has them) starts with its own, as a new core does.
+-- into the pasted core), so a pasted ship came with the original's: it hovered / jumped like it, took the
+-- original's tool-added parts (ExtraParts) into its own ship, thought itself cloaked, kept the original's enemies,
+-- target and part lists, and its Wire outputs still drove what the original was wired to. A copy leaves these out;
+-- a pasted core (also from AdvDupe2 or an older dupe that still has them) starts with its own, as a new core does.
 local RUNTIME = {
 	"Helm", "FTLData", "Autopilot", "AutopilotInputs", "Landing", "FleetLeader", "FleetOffset", "NextFleet",
 	"Hostiles", "Target", "TargetLock", "Contacts", "Viewers", "Engage", "Firing", "Weapons", "NextWeapons", "NextSensor",
@@ -283,8 +283,8 @@ end
 
 function ENT:PostEntityPaste(ply, ent, created)
 	-- AGP: a pasted core counts against sbox_maxstarcores like a spawned one (AdvDupe2 has counted it already,
-	-- through PlayerSpawnedSENT); a player over the limit does not keep it. Admins are not held to it here: they load
-	-- game saves (the duplicator too) with any number of ships
+	-- through PlayerSpawnedSENT); a player over the limit does not keep it. Admins are not held to it here: they
+	-- load game saves (the duplicator too) with any number of ships
 	if IsValid(ply) and ply:IsPlayer() and not StarCore.IsCounted(self) then
 		if not ply:IsAdmin() and not ply:CheckLimit("starcores") then
 			SafeRemoveEntityDelayed(self, 0)
@@ -295,8 +295,8 @@ function ENT:PostEntityPaste(ply, ent, created)
 	-- AGP: a new ship: its own running state, its own Wire ports, and the wires into it made again
 	freshState(self)
 	-- (a player: a pasted ship "spawns turned off". A ship copied while it flew came in with the flight's physics: gravity off
-	-- on its props and the core's saved drag, so it hung in the air with the core off. It gets them back as when the hover is
-	-- switched off, once the paste has made every part)
+	-- on its props and the core's saved drag, so it hung in the air with the core off. It gets them back as when the hover
+	-- is switched off, once the paste has made every part)
 	timer.Simple(0, function()
 		if not IsValid(self) or not self.Helm or self.Helm.on then return end
 		StarCore.Scan(self)

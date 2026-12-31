@@ -153,8 +153,9 @@ hook.Add("Think", "StarCore.AimKey", function()
 	if veh ~= aimSeat then
 		aimSeat = veh
 		StarCore.AimManual = role == "gunner"
-		if not aimHintShown then aimHintShown = true aimHintUntil = CurTime() + AIM_HINT end
 	end
+	-- (only in a ship that has weapons: in an unarmed one the line says nothing, and it is shown once a game)
+	if not aimHintShown and core:GetNWInt("starcore_weapons", 0) > 0 then aimHintShown = true aimHintUntil = CurTime() + AIM_HINT end
 	local ply = LocalPlayer()
 	if vgui.GetKeyboardFocus() or gui.IsGameUIVisible() or gui.IsConsoleVisible() or input.IsKeyTrapping() or ply:IsTyping() then return end
 	if press then toggleAim() end
@@ -212,6 +213,9 @@ local function tractors()
 	return holding
 end
 local function shipMiddle(core)
+	-- (a SpaceGrid ship's core rides loosely inside it: in fast flight the beam began beside the ship)
+	local hull = core:GetNWEntity("starcore_walk_on")
+	if IsValid(hull) and hull:GetClass() == "spacegrid_hull" then return hull:LocalToWorld(hull:OBBCenter()) end
 	local mn, mx = core:GetNWVector("starcore_lmins"), core:GetNWVector("starcore_lmaxs")
 	return core:LocalToWorld((mn + mx) * 0.5)
 end

@@ -128,12 +128,30 @@ function StarCore.AutopilotInput(core)
 	if ap.precise then nearXY, nearZ = 60, 12 end
 	-- precise (landing): standing on the ground and unable to go lower for a second = arrived
 	local realVZ = IsValid(core:GetPhysicsObject()) and core:GetPhysicsObject():GetVelocity().z or 0
+	-- (once over the spot it only goes down: on uneven ground the ship slides a little, and it must not turn round and
+	-- creep back for that, grinding on the ground for ever)
+	if ap.precise and dist < nearXY then ap.over = true end
+	if ap.over then dist = 0 end
 	if ap.precise and dist < nearXY and dz < 20 and math.abs(realVZ) < 8 then
 		ap.stall = (ap.stall or 0) + FrameTime()
 	else
 		ap.stall = 0
 	end
-	if (dist < nearXY and math.abs(dz) < nearZ) or (ap.stall or 0) > 1 then
+	-- (rocking on the ground is never still: no lower for two seconds = arrived too)
+	if ap.over and dz < 20 and ap.lowZ and c.z > ap.lowZ - 3 then
+		ap.noLower = (ap.noLower or 0) + FrameTime()
+	else
+		ap.lowZ, ap.noLower = c.z, 0
+	end
+	if ap.settle or (dist < nearXY and math.abs(dz) < nearZ) or (ap.stall or 0) > 1 or (ap.noLower or 0) > 2 then
+		-- (down: hands off until the ship has come to rest, four seconds at most - parked at once, parts that the ground
+		-- had just knocked aside stayed frozen crooked)
+		if ap.precise then
+			local h = core.Helm
+			ap.settle = (ap.settle or 0) + FrameTime()
+			local still = (h.angvel or vector_origin):Length() < 2 and (h.measSpeed or 0) < 4
+			if ap.settle < 4 and not (still and ap.settle > 0.4) then return inp end
+		end
 		if not ap.follow then
 			-- on along the route (a patrol starts again at its first place)
 			if ap.route and (ap.leg < #ap.route or ap.loop) then

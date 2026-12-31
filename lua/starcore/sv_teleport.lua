@@ -13,7 +13,17 @@ end
 
 -- Loose things lying in the ship: a crate on the deck, a prop someone spawned in the hangar - not welded, so not a
 -- part. They jump with the ship. Not: other ships and their parts, what is fixed to something outside the ship,
--- what is parented, people (above).
+-- what is parented, people (above). (does it reach out of the ship, by how much. A ship on its way through a
+-- Supergate has the middle of the gate inside it: the gate was loose cargo and jumped away with the ship - rcjumpgate)
+--
+local function reachesOut(core, e)
+	local a, b, lo, hi, out = e:OBBMins(), e:OBBMaxs(), core.LocalMins, core.LocalMaxs, 0
+	for i = 0, 7 do
+		local c = core:WorldToLocal(e:LocalToWorld(Vector(bit.band(i, 1) > 0 and b.x or a.x, bit.band(i, 2) > 0 and b.y or a.y, bit.band(i, 4) > 0 and b.z or a.z)))
+		out = math.max(out, lo.x - c.x, c.x - hi.x, lo.y - c.y, c.y - hi.y, lo.z - c.z, c.z - hi.z)
+	end
+	return out
+end
 local function freeThing(core, e)
 	if not IsValid(e) or e:IsPlayer() or e:IsNPC() or e:IsWeapon() or IsValid(e:GetParent()) or e:IsWorld() then return false end
 	if StarCore.PartCore and StarCore.PartCore[e] then return false end
@@ -27,7 +37,9 @@ local function freeThing(core, e)
 			if IsValid(o) and not o:IsWorld() and not (StarCore.PartCore and StarCore.PartCore[o] == core) then return false end
 		end
 	end
-	return StarCore.IsInside(core, e)
+	if not StarCore.IsInside(core, e) then return false end
+	-- (a jeep half out on the ramp comes along; a gate, a thing fixed in the world or one as big as the ship does not)
+	return not ((e.IsStargate or not p:IsMotionEnabled() or e:BoundingRadius() > (core.LocalMaxs - core.LocalMins):Length() / 4) and reachesOut(core, e) > 48)
 end
 function StarCore.Cargo(core)
 	local list = {}
@@ -93,8 +105,8 @@ function StarCore.MoveShip(core, newPos, newAng)
 			if it.moving then it.p:SetVelocityInstantaneous(Vector(0, 0, 0)); it.p:Wake() end
 		end
 	end
-	-- people one tick later and a little higher: placed in the same tick (or with the feet a hair inside the deck)
-	-- the engine sees them as stuck and puts them back where they were (in-game test)
+	--
+	--
 	local yawDiff = newAng.y - oldAng.y
 	local function placePeople()
 		for _, pp in ipairs(people) do

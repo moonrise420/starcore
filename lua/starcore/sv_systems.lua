@@ -4,12 +4,12 @@
 -- ===== tractor beam: pull an object to the ship or hold it in front of the ship =====
 -- it aimed with a thin line from the player's eyes, not from the camera the pilot sees (third person, look-around, menu
 -- open), and it took anything with physics. Now it picks what the pilot SEES: the client sends its camera (origin +
--- direction); the best thing near the middle of the view (an exact hit first, else the closest to the middle within a few
--- degrees, bigger things count bigger), only things in plain view and in reach. Never: the ship itself, Stargates /
--- DHDs / ramps of others, anything the gate spawner or the map placed, parented parts. A frozen prop is frozen again
--- where the beam lets it go (like the physics gun).: what the ship's owner or its pilot spawned is always allowed,
--- Stargates, DHDs and ramps too. Never, not even one's own: what the map or the gate spawner placed, and parts
--- fixed onto something else (a gate's inner ring).
+-- direction); the best thing near the middle of the view (an exact hit first, else the closest to the middle within a
+-- few degrees, bigger things count bigger), only things in plain view and in reach. Never: the ship itself,
+-- Stargates / DHDs / ramps of others, anything the gate spawner or the map placed, parented parts. A frozen prop is
+-- frozen again where the beam lets it go (like the physics gun).: what the ship's owner or its pilot spawned is always
+-- allowed, Stargates, DHDs and ramps too. Never, not even one's own: what the map or the gate spawner placed, and
+-- parts fixed onto something else (a gate's inner ring).
 --
 --
 local NO_TRACTOR = { "^stargate_", "^dhd_", "ramp", "^func_", "^prop_door", "^prop_dynamic", "^env_", "^info_", "^trigger_" }
@@ -150,9 +150,9 @@ function StarCore.TractorThink(core)
 		tb.hold = tb.hold + tb.pushSpeed * FrameTime()
 		if tb.hold >= StarCore.CV.tractorRange:GetFloat() * 0.95 then StarCore.TractorSet(core, nil) return end
 	end
-	-- (test rcjumprings: a thing caught close under a big ship was held at that distance ahead of the ship's middle - inside the
-	-- ship: the beam rammed it into the own hull at up to 1240 a second, a wooden crate broke. Held outside the ship, as "pull"
-	-- already stops there.)
+	-- (a thing caught close under a big ship was held at that distance ahead of the ship's middle - inside the ship: the beam
+	-- rammed it into the own hull at up to 1240 a second, a wooden crate broke. Held outside the ship, as "pull" already stops
+	-- there.)
 	tb.hold = math.max(tb.hold, (core:GetNWVector("starcore_size"):Length() * 0.5) + 100)
 	local want = c + Angle(0, shipAng.y, 0):Forward() * tb.hold
 	local shipVel = core.Helm and core.Helm.vel or Vector(0, 0, 0)
@@ -178,10 +178,13 @@ function StarCore.CloakSet(core, on)
 	core.Cloaked = on
 	core:SetNWBool("starcore_cloaked", on)
 	core.CloakSaved = core.CloakSaved or {}
+	-- (all of them are noted before the first one fades: a Stargate gives its colour to its ring and chevrons)
+	for _, e in ipairs(on and core.Parts or {}) do
+		if IsValid(e) and not core.CloakSaved[e] then core.CloakSaved[e] = { mode = e:GetRenderMode(), col = e:GetColor() } end
+	end
 	for _, e in ipairs(core.Parts or {}) do
 		if IsValid(e) then
 			if on then
-				if not core.CloakSaved[e] then core.CloakSaved[e] = { mode = e:GetRenderMode(), col = e:GetColor() } end
 				e:SetRenderMode(RENDERMODE_TRANSALPHA)
 				local col = e:GetColor()
 				e:SetColor(Color(col.r, col.g, col.b, 0))
@@ -344,7 +347,7 @@ function StarCore.Explode(core)
 	local level = math.Clamp(math.floor(tonumber(core.Settings and core.Settings.destructSize) or 2), 1, #StarCore.DestructSizes)
 	local radius, dmg = StarCore.DestructBlast(core:GetNWVector("starcore_size"):Length(), level)
 	local owner = core:GetNWEntity("starcore_owner")
-	-- one blast sound for the whole ship (the author's pick); the explosions below are silent (TE_EXPLFLAG_NOSOUND)
+	--
 	local boom = StarCore.DestructSound("boom")
 	if boom then sound.Play(boom, c, 140, 100, 1) end
 	for i, e in ipairs(parts) do

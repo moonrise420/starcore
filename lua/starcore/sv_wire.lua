@@ -6,8 +6,8 @@ local INPUTS = {
 	"Shield", "Iris", "Dial [STRING]", "Close Gate", "Autopilot", "Autopilot Pos [VECTOR]",
 	-- fly by wire like a Gyro-Pod (read by the helm, sv_helm.lua addWire)
 	"Forward", "Turn", "Up", "Strafe", "Pitch", "Boost",
-	-- (keys for tractor beam and cloak, "and wire of course"): Cloak 1/0; Tractor 1 = hold, 2 = pull in, 3 = push away, 0 =
-	-- let go - it takes Tractor Entity when wired, else the radar target, else what is straight ahead of the ship
+	-- (keys for tractor beam and cloak, "and wire of course"): Cloak 1/0; Tractor 1 = hold, 2 = pull in, 3 = push away, 0
+	-- = let go - it takes Tractor Entity when wired, else the radar target, else what is straight ahead of the ship
 	"Cloak", "Tractor", "Tractor Entity [ENTITY]",
 	-- (carriers): 1 = dock into the bigger ship this one is in, 0 = let go
 	"Dock",

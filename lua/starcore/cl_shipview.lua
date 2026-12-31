@@ -40,9 +40,9 @@ end
 -- the frame the view uses: the ship's heading (its forward along the deck) and its up - the up followed softly, both eased
 -- from / back to the world's. Kept as directions, not angles: one ship's place can come as two sets of angles (pitch past 90
 -- written as yaw + 180, pitch and roll turned over) - followed as angles, the heading jumped while the tilt glided after it,
--- and the view twisted for a tenth of a second: rare bursts of shake on a ship of props (the release chat's rcview, 11-27).
--- (the up follows in about a tenth of a second: a ship of props shakes a little on its welds in a boost, and the eyes, 64
--- units up along the deck's up, shook with it - up to 8 units a frame. A real climb or roll still comes through at once)
+-- and the view twisted for a tenth of a second: rare bursts of shake on a ship of props. (the up follows in about a tenth
+-- of a second: a ship of props shakes a little on its welds in a boost, and the eyes, 64 units up along the deck's up,
+-- shook with it - up to 8 units a frame. A real climb or roll still comes through at once)
 local fwdS, upS, weight, lastT = Vector(1, 0, 0), Vector(0, 0, 1), 0, nil
 local rel, lastSet   -- the look in the frame (pitch, yaw); the view angles set at the last move
 local frame          -- the frame of this frame (world angles), or nil when the view is level

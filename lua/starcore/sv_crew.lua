@@ -188,8 +188,8 @@ function StarCore.Destroy(core)
 					p:EnableGravity(true)
 					p:Wake()
 					-- a body that is the whole ship (SpaceGrid's keel and hull say so: StarCoreWreckDrop) falls as it is: thrown
-					-- out and spun like a loose part, the one-body ship was flung 270-460 units, landed tumbling and lay on its side
-					-- or its back
+					-- out and spun like a loose part, the one-body ship was flung 270-460 units, landed tumbling and lay on its
+					-- side or its back
 					if not e.StarCoreWreckDrop then
 						p:ApplyForceCenter((e:WorldSpaceCenter() - c):GetNormalized() * p:GetMass() * math.Rand(150, 450) + Vector(0, 0, p:GetMass() * 120))
 						p:AddAngleVelocity(VectorRand() * 200)
@@ -224,10 +224,10 @@ hook.Add("EntityTakeDamage", "StarCore.Hull", function(ent, dmg)
 	StarCore.HullDamage(core, dmg:GetDamage() * f)
 end)
 
--- engineers on board: slow repair (and the ship can not fly while disabled). (it was 1 % a second with any number
--- of engineers, a full repair in 100 s even in a fight): 0.5 % of the hull a second for each engineer, at most two
--- working (full from empty in about 3.5 minutes with one, under 2 with two), and none for 5 s after the last hit.
--- Parts of a point are kept, so small ships (1000 hull = 5 a second) repair evenly.
+-- engineers on board: slow repair (and the ship can not fly while disabled). (it was 1 % a second with any
+-- number of engineers, a full repair in 100 s even in a fight): 0.5 % of the hull a second for each engineer, at
+-- most two working (full from empty in about 3.5 minutes with one, under 2 with two), and none for 5 s after the
+-- last hit. Parts of a point are kept, so small ships (1000 hull = 5 a second) repair evenly.
 local REPAIR_RATE, REPAIR_MAX_ENGINEERS, REPAIR_PAUSE = 0.005, 2, 5   -- (0.5 % and 5 s)
 StarCore.RepairRate, StarCore.RepairMaxEngineers, StarCore.RepairPause = REPAIR_RATE, REPAIR_MAX_ENGINEERS, REPAIR_PAUSE
 function StarCore.CrewThink(core)

@@ -1,5 +1,25 @@
 # Changelog
 
+## 1.0.10
+**New**
+- Another addon can hold a ship slower than its settings (hook StarCore.SpeedLimit); SpaceGrid's setting "Engines set the speed" uses it.
+
+**Changed**
+- "Land here" parks on slopes and bumpy ground too and stays parked; the ship comes to rest before it parks.
+- The line about what the weapons aim at comes only in a ship that has weapons.
+
+**Fixed**
+- A ship set down by hand on a slope comes to rest instead of creeping along.
+- In single player the view turns with the ship you stand in. Standing in a turning ship, the room no longer trembles in the picture.
+- On ships made of props you no longer get stuck at a seat or crate, walking against one no longer pushes you off the deck, and walking into one or jumping over it no longer throws the ship off its course.
+- On a server with lag, whoever stands or walks on a flying ship no longer slides on the deck, and their view no longer twitches.
+- A player with a bad connection stays aboard a fast or climbing SpaceGrid ship. They could fall through the floor, or see the ship from outside for a moment.
+- A jump started while the ship is half through a Supergate no longer takes the Supergate along.
+- A loose crate on a ship made of props is no longer thrown off the deck when the ship comes out of a Stargate that faces another way.
+- On a SpaceGrid ship in fast flight the tractor beam starts in the middle of the ship again, not beside it.
+- A SpaceGrid ship no longer slides away after it lets go of a dock.
+- A Stargate on a ship is whole again after the cloak is switched off; its ring and chevrons stayed invisible.
+
 ## 1.0.9
 **New**
 - Ship weapons can name their own barrel and shot speed (StarCoreBarrel, StarCoreShotSpeed); guided weapons (StarCoreGuided) skip the line-of-sight checks. The pilot, gunners and fire control use SpaceGrid's new guns, missiles and torpedoes.

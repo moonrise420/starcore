@@ -49,7 +49,7 @@ end
 local function addWithChildren(e, out)
 	if not IsValid(e) or out[e] then return end
 	out[e] = true
-	for _, c in ipairs(e:GetChildren()) do addWithChildren(c, out) end
+	for _, c in pairs(e:GetChildren()) do addWithChildren(c, out) end
 end
 
 -- rebuilds core.Parts, core.PhysParts, core.Seats, core.LocalMins/Maxs (ship size in core space)
@@ -125,9 +125,9 @@ function StarCore.Scan(core)
 
 	table.sort(seats, function(a, b) return a:EntIndex() < b:EntIndex() end)
 	-- (where each welded part sits against the core: taken anew by the helm, sv_helm.lua HelmMove - when the parts are other
-	-- ones, test rcland: it was taken anew at every scan, every 2 s; a scan while the ship stood pressed on the ground
-	-- kept the bent shape as its shape, and pulling the parts into it pushed the ship up to 55 units up and away after Ctrl
-	-- was let go.)
+	-- ones: it was taken anew at every scan, every 2 s; a scan while the ship stood pressed on the ground kept the
+	-- bent shape as its shape, and pulling the parts into it pushed the ship up to 55 units up and away after Ctrl was
+	-- let go.)
 	local same = core.PhysParts ~= nil and #core.PhysParts == #phys
 	if same then
 		local was = {}
@@ -191,8 +191,8 @@ function StarCore.Scan(core)
 	if StarCore.DockAddCarried then StarCore.DockAddCarried(core) end
 end
 
--- A weld or other constraint made or taken away on a part of a ship - a player rebuilding it while it hovers (a part moved
--- with the physgun or a tool and welded again, turned, unwelded): the ship's shape is taken anew at once
+-- A weld or other constraint made or taken away on a part of a ship - a player rebuilding it while it hovers (a part
+-- moved with the physgun or a tool and welded again, turned, unwelded): the ship's shape is taken anew at once
 -- (core.PartRest, sv_helm.lua HelmMove). Kept as it was, the helm pulled the part back to where it had been and bent the
 -- ship; the scan every 2 s no longer takes it anew when the parts are the same ones.
 local function shapeChanged(c)
@@ -238,8 +238,8 @@ function StarCore.IsInside(core, ent)
 end
 
 -- limit + cleanup for the spawn menu / tool
--- AGP: cleanup.Register("starcores") is in sh_config.lua now (the client's Cleanup menu needs it too) AGP: a core
--- counts for its player once - spawned (PlayerSpawnedSENT: the spawn menu, AdvDupe2) or pasted with the GMod
+-- AGP: cleanup.Register("starcores") is in sh_config.lua now (the client's Cleanup menu needs it too) AGP: a
+-- core counts for its player once - spawned (PlayerSpawnedSENT: the spawn menu, AdvDupe2) or pasted with the GMod
 -- duplicator (the core's PostEntityPaste, which AdvDupe2 calls too)
 StarCore.Counted = StarCore.Counted or setmetatable({}, { __mode = "k" })
 function StarCore.IsCounted(ent) return StarCore.Counted[ent] == true end

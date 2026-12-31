@@ -17,7 +17,7 @@ local function clean(s, max)
 	s = s:gsub("%c", ""):gsub("^%s+", ""):gsub("%s+$", "")
 	local n = utf8 and utf8.len(s)
 	if n and n > max then
-		-- (letter by letter: GMod's utf8.offset cut one letter too late in the game test)
+		--
 		local out, k = {}, 0
 		for _, c in utf8.codes(s) do
 			k = k + 1
@@ -88,7 +88,7 @@ function StarCore.SetIdentity(core, d)
 	StarCore.SyncNW(core)
 end
 
--- the class shown (the author's pick, or from the ship's own length and weapons: docked ships do not count)
+--
 function StarCore.ShipClassOf(core)
 	local s = core.Settings or {}
 	if s.class ~= "auto" and StarCore.ValidClass(s.class) then return s.class end
@@ -246,11 +246,11 @@ function StarCore.Undock(core, removing)
 	return true
 end
 
--- every tick of a docked core: the big ship gone or one of them destroyed -> let go; else every part moves exactly like
--- the big ship's root part (its speed and turning), a small way off its place is made up softly (in a quarter second),
--- and only a part far off (8 units, 2 degrees: knocked hard) is put back at once. A frozen big ship has frozen the
--- docked parts too (StarCore.DockAddCarried): nothing to do then.
--- (put back at once from 1 unit off, the docked ship shook while the big ship flew - owner)
+--
+--
+--
+--
+--
 local CATCHUP = 4   -- per second: a quarter second to make up a small way off
 local function offTooFar(e, pos, ang)
 	if e:GetPos():DistToSqr(pos) > 64 then return true end

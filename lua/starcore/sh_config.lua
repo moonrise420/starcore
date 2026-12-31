@@ -31,7 +31,7 @@ StarCore.CV = {
 	allowFleet   = CreateConVar("starcore_allow_fleet", "1", FLAGS, "Ships may fly in fleets", 0, 1),
 	allowSelfDestruct = CreateConVar("starcore_allow_selfdestruct", "1", FLAGS, "Owners may self-destruct their ships", 0, 1),
 	selfDestructDamage = CreateConVar("starcore_selfdestruct_damage", "1000", FLAGS, "Highest blast damage of a self-destruct: cap for the size the owner picks (0 = no damage)", 0, 10000),
-	-- (the author's play test) "The ship is under attack" at most once in this many seconds per ship (0 = never)
+	--
 	attackNotice = CreateConVar("starcore_attack_notice", "120", FLAGS, "Seconds between two 'ship under attack' messages of one ship (0 = none)", 0, 1800),
 	-- (alone he could not fight his own second ship) own ships count as other ships for weapons
 	shootOwnShips = CreateConVar("starcore_shoot_own_ships", "1", FLAGS, "Ships may target and shoot back at other ships of the same owner", 0, 1),
@@ -58,14 +58,14 @@ if CLIENT then
 	CreateClientConVar("starcore_mouse_sens", "1", true, true, "StarCore: mouse steering sensitivity", 0.2, 3)
 	-- free flight: the mouse turns the nose any way (loops), A/D roll, nothing levels the ship; off = the helm as
 	-- always (level, the nose at most 30 degrees up or down) (the first release's flight is the default again, the 1:1
-	-- mouse steering of 11-23 the free flight to choose, this one is for loops and rolls)
+	-- mouse steering the free flight to choose, this one is for loops and rolls)
 	--
 	--
 	CreateClientConVar("starcore_direct_flight", "0", true, true, "StarCore: free flight - the mouse steers 1:1, the nose stays where the mouse left it", 0, 1)
 	CreateClientConVar("starcore_free_flight", "0", true, true, "StarCore: free flight - the mouse turns the ship any way, A/D roll, no levelling", 0, 1)
 	-- keys of the pilot seat (a Workshop player: look around as a switch, keys for mouse steering and hover), picked in
-	-- the menu's Settings tab (cl_hud.lua). 0 = no key. Look around: Alt by default, held or tapped on/off. Defaults M
-	-- / H / J: free in Garry's Mod's default keys and in none of our addons.
+	-- the menu's Settings tab (cl_hud.lua). 0 = no key. Look around: Alt by default, held or tapped on/off. Defaults
+	-- M / H / J: free in Garry's Mod's default keys and in none of our addons.
 	CreateClientConVar("starcore_key_look", tostring(KEY_LALT), true, false, "StarCore: key to look around in the pilot seat (0 = none)")
 	CreateClientConVar("starcore_look_toggle", "0", true, false, "StarCore: 0 = hold the look-around key, 1 = tap it on/off", 0, 1)
 	CreateClientConVar("starcore_key_mouse", tostring(KEY_M), true, false, "StarCore: key to switch mouse steering on/off (0 = none)")

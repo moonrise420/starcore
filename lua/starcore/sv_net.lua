@@ -190,8 +190,8 @@ handlers.route = function(core, ply, d)
 	if not ok then StarCore.Notify(ply, why, NOTIFY_ERROR) end
 end
 
--- the tractor aims with the camera the pilot sees (client: cl_hud.lua viewNow); a camera far away from the ship and the
--- player is not believed (then the player's own eyes)
+-- the tractor aims with the camera the pilot sees (client: cl_hud.lua viewNow); a camera far away from the ship and
+-- the player is not believed (then the player's own eyes)
 local function viewOf(ply, core, d)
 	local o, dir = d.vo, d.vd
 	if isvector(o) and isvector(dir) and dir:LengthSqr() > 0.5 then

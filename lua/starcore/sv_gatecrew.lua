@@ -66,7 +66,7 @@ local function letOut(core, st, place)
 		local p = e:GetPhysicsObject()
 		if np then e:SetPos(np) e:SetAngles(na) end
 		if IsValid(p) then
-			if np then p:SetPos(np, true) p:SetAngles(na) end
+			if np then p:SetAngles(na) p:SetPos(np, true) end
 			p:EnableMotion(true)
 			local bp = IsValid(core) and core:GetPhysicsObject()
 			p:SetVelocity(IsValid(bp) and bp:GetVelocity() or vector_origin)
@@ -147,7 +147,11 @@ hook.Add("Tick", "StarCore.GateCrew", function()
 			local p1 = core.PhysParts and core.PhysParts[1]
 			local riding = core.AGPRideWith ~= nil or (IsValid(p1) and p1.AGPRideWith ~= nil)
 			if riding then h.seen = true
-			elseif h.seen or core:GetPos():DistToSqr(h.at) > 500 * 500 or CurTime() > h.t + 15 then release(core, true) end
+			elseif h.seen or core:GetPos():DistToSqr(h.at) > 500 * 500 or CurTime() > h.t + 15 then
+				-- (one step later: right at the far gate the ship's body still reports its flight direction from before the gate,
+				-- and a loose crate given that speed was thrown off the deck backwards)
+				if h.out then release(core, true) else h.out = true end
+			end
 		end
 	end
 end)
@@ -155,9 +159,10 @@ hook.Add("PlayerDisconnected", "StarCore.GateCrew", function(ply) ply.StarCoreGa
 
 -- The deck one walks on never hurts: a moving part of one's own ship touches the feet harder than the game likes now and then
 -- (server test with 100 ms lag: 20 damage while walking in full flight). Any other hit counts as ever.
-hook.Add("EntityTakeDamage", "StarCore.OwnDeck", function(e, d)
-	if not e:IsPlayer() or not d:IsDamageType(DMG_CRUSH) then return end
+function StarCore.OwnBlow(e, d)
+	if not e:IsPlayer() or not d:IsDamageType(DMG_CRUSH) then return false end
 	local core = e.StarCoreWalkCore
-	if not IsValid(core) or core:GetClass() ~= "starcore" or e:InVehicle() then return end
-	if partOf(d:GetInflictor(), core) or partOf(d:GetAttacker(), core) then return true end
-end)
+	if not IsValid(core) or core:GetClass() ~= "starcore" or e:InVehicle() then return false end
+	return partOf(d:GetInflictor(), core) or partOf(d:GetAttacker(), core) or false
+end
+hook.Add("EntityTakeDamage", "StarCore.OwnDeck", function(e, d) if StarCore.OwnBlow(e, d) then return true end end)
